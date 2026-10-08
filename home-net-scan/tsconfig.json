@@ -8,7 +8,17 @@
     "esModuleInterop": true,
     "noImplicitAny": true,
     "sourceMap": true,
-    "resolveJsonModule": true
+    "resolveJsonModule": true,
+    "jsx": "react",
+    "paths": {
+      "@/*": [
+        "./src/*"
+      ]
+    },
   },
-  "include": ["src/**/*", "*.ts", "*.mts"]
+  "include": [
+    "src/**/*",
+    "*.ts",
+    "*.mts"
+  ]
 }
