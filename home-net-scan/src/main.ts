@@ -1,6 +1,7 @@
 import { app, BrowserWindow } from 'electron';
 import path from 'node:path';
 import started from 'electron-squirrel-startup';
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
 if (started) {
@@ -30,10 +31,65 @@ const createWindow = () => {
   mainWindow.webContents.openDevTools();
 };
 
+
+let monitoringProcess: ChildProcessWithoutNullStreams | null = null;
+
+function startMonitoring() {
+  if (monitoringProcess) {
+    return;
+  }
+
+  // from root/monitoring/
+  const monitoringDirectory = path.resolve(
+    app.getAppPath(),
+    '..',
+    'monitoring',
+  );
+
+  const pythonCommand = process.platform === 'win32'
+    ? 'python'
+    : 'python3';
+
+  monitoringProcess = spawn(
+    pythonCommand,
+    ['-m', 'home_net_monitor', '--interval', '5'],
+    {
+      cwd: monitoringDirectory,
+      env: {
+        ...process.env,
+        PYTHONPATH: path.join(monitoringDirectory, 'src'),
+      },
+      windowsHide: true,
+      shell: false,
+    },
+  );
+
+  monitoringProcess.stdout.on('data', (data) => {
+    console.log('[monitoring]', data.toString());
+  });
+
+  monitoringProcess.stderr.on('data', (data) => {
+    console.error('[monitoring error]', data.toString());
+  });
+
+  monitoringProcess.on('exit', (exitCode) => {
+    console.log(`Monitoring process exited: ${exitCode}`);
+    monitoringProcess = null;
+  });
+}
+
+function stopMonitoring() {
+  monitoringProcess?.kill();
+  monitoringProcess = null;
+}
+
+
+
 // This method will be called when Electron has finished
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
 app.whenReady().then(() => {
+  startMonitoring();
   createWindow();
 
   // On OS X it's common to re-create a window in the app when the
@@ -54,5 +110,16 @@ app.on('window-all-closed', () => {
   }
 });
 
+
+// Stop monitoring before quit app
+app.on('before-quit', () => {
+  stopMonitoring();
+});
+
+
+
 // In this file you can include the rest of your app's specific main process
 // code. You can also put them in separate files and import them here.
+
+
+
