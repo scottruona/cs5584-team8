@@ -32,6 +32,7 @@ const createWindow = () => {
 };
 
 
+// for monitoring process (execute on background)
 let monitoringProcess: ChildProcessWithoutNullStreams | null = null;
 
 function startMonitoring() {
@@ -50,6 +51,7 @@ function startMonitoring() {
     ? 'python'
     : 'python3';
 
+  // execute monitoring engine  (with interval option of monitor engine)
   monitoringProcess = spawn(
     pythonCommand,
     ['-m', 'home_net_monitor', '--interval', '5'],
@@ -64,6 +66,8 @@ function startMonitoring() {
     },
   );
 
+
+  // print monitoring engine status
   monitoringProcess.stdout.on('data', (data) => {
     console.log('[monitoring]', data.toString());
   });
@@ -78,6 +82,7 @@ function startMonitoring() {
   });
 }
 
+// stop monitoring engine
 function stopMonitoring() {
   monitoringProcess?.kill();
   monitoringProcess = null;
@@ -89,7 +94,10 @@ function stopMonitoring() {
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
 app.whenReady().then(() => {
+  
+  // when app begins, it executes monitoring engine process
   startMonitoring();
+  
   createWindow();
 
   // On OS X it's common to re-create a window in the app when the
