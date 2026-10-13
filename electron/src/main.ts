@@ -2,6 +2,7 @@ import { app, BrowserWindow } from 'electron';
 import path from 'node:path';
 import started from 'electron-squirrel-startup';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { installExtension, REACT_DEVELOPER_TOOLS } from 'electron-devtools-installer'
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
 if (started) {
@@ -95,6 +96,12 @@ function stopMonitoring() {
 // Some APIs can only be used after this event occurs.
 app.whenReady().then(() => {
   
+
+  installExtension(REACT_DEVELOPER_TOOLS)
+        .then((ext) => console.log(`Added Extension:  ${ext.name}`))
+        .catch((err) => console.log('An error occurred: ', err));
+
+
   // when app begins, it executes monitoring engine process
   startMonitoring();
   
