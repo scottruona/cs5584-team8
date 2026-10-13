@@ -1,12 +1,20 @@
 app: End-User Application {
   electron: Electron UI
-  classifier: Python Classifier
-  monitor: Network Traffic Monitor
-  config: Network Configuration Parser
+  monitor: Monitoring Engine
+  processor: Traffic Processor
+  classifier: ML Classifier
 
-  monitor -> classifier: Network Traffic
-  config -> classifier: Configuration
+  config: Network Configuration Parser and Recommender
+
+  monitor -> processor: Network Traffic
+  processor -> classifier
   classifier -> electron: Alerts and Recommendations
+  config -> electron
 }
 
+networkconfig: User's Network Settings
+networkconfig -> app.config
+
+packets: Network Packets
+packets -> app.monitor
 # model: Model Development
