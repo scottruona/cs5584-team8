@@ -1,0 +1,12 @@
+app: End-User Application {
+  electron: Electron UI
+  classifier: Python Classifier
+  monitor: Network Traffic Monitor
+  config: Network Configuration Parser
+
+  monitor -> classifier: Network Traffic
+  config -> classifier: Configuration
+  classifier -> electron: Alerts and Recommendations
+}
+
+# model: Model Development
