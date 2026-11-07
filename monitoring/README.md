@@ -52,3 +52,15 @@ Use `Ctrl+C` or send a stop signal to stop the process.
 Create a `PacketSource` implementation for real traffic capture and pass it to
 `MonitoringService`. Only the Electron main process should manage this program.
 The Renderer should not start the Python process directly.
+
+## ML baseline
+
+The CICIDS2017 training experiment is in `src/work/`. It trains a small binary
+model with the same features produced by `BasicFeatureExtractor`.
+
+```powershell
+python -m pip install -e ".[ml]"
+train-home-pc-baseline
+```
+
+See `src/work/README.md` for the selected scenarios, exclusions, and limits.
