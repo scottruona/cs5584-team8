@@ -610,7 +610,7 @@ not real-world security effectiveness.
 From PowerShell:
 
 ```powershell
-cd C:\Users\posjm\VT_Prj\NetworkSecurity\home_net_scan\cs5584-team8\monitoring
+cd PROJECTROOT\home_net_scan\cs5584-team8\monitoring
 ```
 
 Create and install the environment if needed:
