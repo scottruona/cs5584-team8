@@ -1,0 +1,240 @@
+"""Compare an experiment's ground truth with the engine's recorded events.
+
+Writes results.json and results.md into the experiment directory. Runs that cannot be
+judged are reported as invalid rather than counted as missed detections.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+from typing import Any
+
+GRACE_SECONDS = {"port_scan": 10.0, "botnet_beacon": 120.0}
+DEFAULT_GRACE_SECONDS = 10.0
+COVERAGE_TOLERANCE_SECONDS = 10.0
+
+
+def read_jsonl(path: Path) -> list[dict[str, Any]]:
+    if not path.is_file():
+        return []
+    with path.open(encoding="utf-8") as stream:
+        return [json.loads(line) for line in stream if line.strip()]
+
+
+def alert_kind(event: dict[str, Any]) -> str | None:
+    payload = event.get("payload", {})
+    return payload.get("kind") or payload.get("detection", {}).get("label")
+
+
+def alert_source(event: dict[str, Any]) -> str | None:
+    payload = event.get("payload", {})
+    return payload.get("source_ip") or payload.get("flow", {}).get("source_ip")
+
+
+def host_times(run: dict[str, Any], clock_offset: float) -> tuple[float, float]:
+    offset = clock_offset if run.get("clock") == "vm" else 0.0
+    return run["start_epoch"] + offset, run["end_epoch"] + offset
+
+
+def invalid_reason(
+    run: dict[str, Any],
+    start: float,
+    end: float,
+    first_event: float | None,
+    last_event: float | None,
+    flows_processed: int,
+) -> str | None:
+    if run.get("exit_code", 0) != 0:
+        return "traffic generator failed"
+    if first_event is None or last_event is None:
+        return "no engine events recorded"
+    if start < first_event - COVERAGE_TOLERANCE_SECONDS:
+        return "engine started after the run began"
+    if end > last_event + COVERAGE_TOLERANCE_SECONDS:
+        return "engine stopped before the run ended"
+    if flows_processed == 0:
+        return "engine processed no flows (capture not working)"
+    return None
+
+
+def _heartbeat_total(events: list[dict[str, Any]], field: str) -> int:
+    return sum(
+        event.get("payload", {}).get(field, 0)
+        for event in events
+        if event.get("type") == "monitoring.heartbeat"
+    )
+
+
+def _score_runs(
+    runs: list[dict[str, Any]],
+    alerts: list[dict[str, Any]],
+    clock_offset: float,
+    first_event: float | None,
+    last_event: float | None,
+    flows_processed: int,
+) -> tuple[list[dict[str, Any]], set[int]]:
+    matched: set[int] = set()
+    results = []
+    for run in runs:
+        start, end = host_times(run, clock_offset)
+        reason = invalid_reason(run, start, end, first_event, last_event, flows_processed)
+        expected = run.get("expected_kind")
+        result: dict[str, Any] = {
+            "run_id": run["run_id"],
+            "scenario": run["scenario"],
+            "valid": reason is None,
+            "invalid_reason": reason,
+            "detected": None,
+            "latency_seconds": None,
+        }
+        if expected is not None:
+            deadline = end + GRACE_SECONDS.get(expected, DEFAULT_GRACE_SECONDS)
+            hits = [
+                index
+                for index, alert in enumerate(alerts)
+                if alert_kind(alert) == expected
+                and start <= alert["epoch"] <= deadline
+                and alert_source(alert) in (None, run.get("source_ip"))
+            ]
+            matched.update(hits)
+            if reason is None:
+                result["detected"] = bool(hits)
+                if hits:
+                    result["latency_seconds"] = min(alerts[i]["epoch"] for i in hits) - start
+        results.append(result)
+    return results, matched
+
+
+def score(experiment_dir: Path) -> dict[str, Any]:
+    metadata_path = experiment_dir / "metadata.json"
+    metadata = json.loads(metadata_path.read_text("utf-8")) if metadata_path.is_file() else {}
+    clock_offset = metadata.get("clock_offset_seconds")
+    runs = read_jsonl(experiment_dir / "ground_truth.jsonl")
+    events = read_jsonl(experiment_dir / "engine_events.jsonl")
+    alerts = [event for event in events if event.get("type") == "threat.detected"]
+    flows_processed = _heartbeat_total(events, "flows_processed")
+    first_event = events[0]["epoch"] if events else None
+    last_event = events[-1]["epoch"] if events else None
+
+    warnings: list[str] = []
+    if not runs:
+        warnings.append("ground_truth.jsonl is missing or empty")
+    if clock_offset is None:
+        if any(run.get("clock") == "vm" for run in runs):
+            warnings.append("VM clock offset was not measured; latencies assume synced clocks")
+        clock_offset = 0.0
+    if not events:
+        warnings.append("engine_events.jsonl is missing or empty")
+    elif flows_processed == 0:
+        warnings.append("Engine processed no flows; detection results are not meaningful")
+
+    run_results, matched = _score_runs(
+        runs, alerts, clock_offset, first_event, last_event, flows_processed
+    )
+
+    scenarios: dict[str, dict[str, Any]] = {}
+    for result in run_results:
+        row = scenarios.setdefault(
+            result["scenario"],
+            {"runs": 0, "valid_runs": 0, "detected": 0, "latencies": []},
+        )
+        row["runs"] += 1
+        row["valid_runs"] += int(result["valid"])
+        row["detected"] += int(bool(result["detected"]))
+        if result["latency_seconds"] is not None:
+            row["latencies"].append(result["latency_seconds"])
+
+    observed_seconds = (last_event - first_event) if events else 0.0
+    unmatched = len(alerts) - len(matched)
+    summary: dict[str, Any] = {
+        "experiment_id": metadata.get("experiment_id", experiment_dir.name),
+        "warnings": warnings,
+        "clock_offset_seconds": clock_offset,
+        "engine": {
+            "events": len(events),
+            "alerts": len(alerts),
+            "flows_processed": flows_processed,
+            "packets_seen": _heartbeat_total(events, "packets_seen"),
+            "observed_seconds": observed_seconds,
+        },
+        "scenarios": scenarios,
+        "unmatched_alerts": unmatched,
+        "unmatched_alerts_per_hour": (
+            unmatched / (observed_seconds / 3600) if observed_seconds > 0 else None
+        ),
+        "runs": run_results,
+    }
+    resources = read_jsonl(experiment_dir / "resources.jsonl")
+    if resources:
+        cpu = [sample["cpu_percent_of_machine"] for sample in resources]
+        summary["resources"] = {
+            "samples": len(resources),
+            "cpu_avg_percent": sum(cpu) / len(cpu),
+            "cpu_max_percent": max(cpu),
+            "rss_max_mb": max(sample["rss_mb"] for sample in resources),
+        }
+    return summary
+
+
+def to_markdown(summary: dict[str, Any]) -> str:
+    lines = [f"# Results: {summary['experiment_id']}", ""]
+    for warning in summary["warnings"]:
+        lines.append(f"**WARNING: {warning}**")
+    if summary["warnings"]:
+        lines.append("")
+    lines += [
+        "| Scenario | Detected / valid runs | Invalid | Mean latency (s) | Max latency (s) |",
+        "|---|---:|---:|---:|---:|",
+    ]
+    for name, row in sorted(summary["scenarios"].items()):
+        latencies = row["latencies"]
+        mean = f"{sum(latencies) / len(latencies):.1f}" if latencies else "-"
+        largest = f"{max(latencies):.1f}" if latencies else "-"
+        lines.append(
+            f"| {name} | {row['detected']} / {row['valid_runs']} | "
+            f"{row['runs'] - row['valid_runs']} | {mean} | {largest} |"
+        )
+    engine = summary["engine"]
+    per_hour = summary["unmatched_alerts_per_hour"]
+    rate = f"{per_hour:.2f}" if per_hour is not None else "-"
+    lines += [
+        "",
+        (
+            f"- Engine: {engine['events']} events, {engine['flows_processed']} flows, "
+            f"{engine['alerts']} alerts over {engine['observed_seconds']:.0f} s"
+        ),
+        f"- Alerts matching no run: {summary['unmatched_alerts']} ({rate} per hour)",
+        f"- VM clock offset: {summary['clock_offset_seconds']:+.3f} s",
+    ]
+    resources = summary.get("resources")
+    if resources:
+        lines.append(
+            f"- CPU avg {resources['cpu_avg_percent']:.2f}%, "
+            f"max {resources['cpu_max_percent']:.2f}%, "
+            f"RSS max {resources['rss_max_mb']:.0f} MB ({resources['samples']} samples)"
+        )
+    invalid = [run for run in summary["runs"] if not run["valid"]]
+    if invalid:
+        lines += ["", "Invalid runs:"]
+        lines += [f"- {run['run_id']}: {run['invalid_reason']}" for run in invalid]
+    return "\n".join(lines) + "\n"
+
+
+def write_results(experiment_dir: Path) -> dict[str, Any]:
+    summary = score(experiment_dir)
+    (experiment_dir / "results.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    (experiment_dir / "results.md").write_text(to_markdown(summary), encoding="utf-8")
+    return summary
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("experiment_dir", type=Path)
+    args = parser.parse_args()
+    print(to_markdown(write_results(args.experiment_dir)))
+
+
+if __name__ == "__main__":
+    main()

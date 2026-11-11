@@ -1,0 +1,18 @@
+# Attacker VM for the Home Net Scan testbed.
+# Host-only address 192.168.56.20; the Windows host is 192.168.56.1.
+# This folder is shared with the VM as /vagrant.
+Vagrant.configure("2") do |config|
+  config.vm.box = "bento/ubuntu-24.04"
+  config.vm.hostname = "attacker"
+  config.vm.network "private_network", ip: "192.168.56.20"
+  config.vm.provider "virtualbox" do |vb|
+    vb.name = "homenet-attacker"
+    vb.memory = 2048
+    # With 2 CPUs the guest kernel can hang during boot when VirtualBox runs on Hyper-V.
+    vb.cpus = 1
+  end
+  config.vm.provision "shell", inline: <<-SHELL
+    apt-get update -y
+    apt-get install -y nmap python3
+  SHELL
+end
