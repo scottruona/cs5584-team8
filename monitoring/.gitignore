@@ -10,7 +10,16 @@ runtime/
 *.pcap
 *.pcapng
 
+# Local CICIDS2017 source data and generated evaluation reports.
+datasets/*
+!datasets/.gitkeep
+reports/*
+!reports/.gitkeep
+
 # Trained model binaries are produced/downloaded separately.
 model_artifacts/*
 !model_artifacts/.gitkeep
 
+# Testbed VM state and local experiment records.
+testbed/.vagrant/
+testbed/runs/

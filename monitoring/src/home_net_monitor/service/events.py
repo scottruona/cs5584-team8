@@ -23,13 +23,13 @@ class JsonLineEventSink:
             "payload": payload,
         }
         print(
-            json.dumps(event, default=_json_default, separators=(",", ":")),
+            json.dumps(event, default=json_default, separators=(",", ":")),
             file=self._stream,
             flush=True,
         )
 
 
-def _json_default(value: object) -> str:
+def json_default(value: object) -> str:
     if isinstance(value, (date, datetime)):
         return value.isoformat()
     raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")

@@ -4,7 +4,6 @@ from typing import Protocol
 
 from home_net_monitor.domain import NetworkFlow
 
-
 FeatureVector = dict[str, float]
 
 

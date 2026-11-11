@@ -1,20 +1,49 @@
 from __future__ import annotations
 
-from collections.abc import Iterable
 from typing import Protocol
 
-from home_net_monitor.domain import NetworkFlow
+from home_net_monitor.capture.packet import PacketInfo
 
 
 class PacketSource(Protocol):
-    """Interface implemented by a future Npcap/flow capture backend."""
+    """Delivers captured packet headers to the monitoring service."""
 
-    def collect(self) -> Iterable[NetworkFlow]: ...
+    def start(self) -> None: ...
+
+    def drain(self) -> list[PacketInfo]:
+        """Return the packets captured since the previous call."""
+        ...
+
+    def status(self) -> str:
+        """One of: ok, error, disabled, stopped (stopped on purpose at shutdown)."""
+        ...
+
+    def error(self) -> str | None: ...
+
+    def dropped(self) -> int:
+        """Packets discarded because the service fell behind, since the previous call."""
+        ...
+
+    def stop(self) -> None: ...
 
 
 class EmptyPacketSource:
     """Safe placeholder that captures no traffic."""
 
-    def collect(self) -> Iterable[NetworkFlow]:
-        return ()
+    def start(self) -> None:
+        pass
 
+    def drain(self) -> list[PacketInfo]:
+        return []
+
+    def status(self) -> str:
+        return "disabled"
+
+    def error(self) -> str | None:
+        return None
+
+    def dropped(self) -> int:
+        return 0
+
+    def stop(self) -> None:
+        pass

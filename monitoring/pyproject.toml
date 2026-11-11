@@ -8,25 +8,41 @@ version = "0.1.0"
 description = "Background network monitoring service for Home Net Scan"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "scapy>=2.5",
+]
 
 [project.optional-dependencies]
+ml = [
+    "joblib>=1.4",
+    "numpy>=2.0",
+    "pandas>=2.2",
+    "scikit-learn>=1.5",
+]
 dev = [
+    "joblib>=1.4",
+    "numpy>=2.0",
+    "pandas>=2.2",
     "pytest>=8.0",
     "ruff>=0.6",
+    "scikit-learn>=1.5",
+]
+
+testbed = [
+    "psutil>=5.9",
 ]
 
 [project.scripts]
 home-net-monitor = "home_net_monitor.__main__:main"
+train-home-pc-baseline = "work.baseline:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
+pythonpath = ["src", "testbed/host", "testbed/vm"]
 testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-
