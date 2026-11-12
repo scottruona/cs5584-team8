@@ -11,7 +11,9 @@ import json
 from pathlib import Path
 from typing import Any
 
-GRACE_SECONDS = {"port_scan": 10.0, "botnet_beacon": 120.0}
+GRACE_SECONDS = {"port_scan": 10.0, "botnet_beacon": 120.0, "periodic_beacon": 120.0}
+# Flows are attributed to a run by their start time, with this much slack (seconds).
+FLOW_SLACK_SECONDS = 1.0
 DEFAULT_GRACE_SECONDS = 10.0
 COVERAGE_TOLERANCE_SECONDS = 10.0
 
@@ -75,36 +77,101 @@ def _score_runs(
     last_event: float | None,
     flows_processed: int,
 ) -> tuple[list[dict[str, Any]], set[int]]:
+    """One result per run and expected alert kind.
+
+    A run that lists several expected kinds (a beacon is checked by the ML+repetition
+    rule and by the timing rule) is scored once per kind, as '<scenario> [<kind>]'.
+    """
     matched: set[int] = set()
     results = []
+    starts = [host_times(run, clock_offset)[0] for run in runs]
     for run in runs:
         start, end = host_times(run, clock_offset)
+        # An alert after the next run from the same source has begun belongs to that run.
+        next_start = min(
+            (
+                other_start
+                for other, other_start in zip(runs, starts, strict=True)
+                if other_start > start and other.get("source_ip") == run.get("source_ip")
+            ),
+            default=float("inf"),
+        )
         reason = invalid_reason(run, start, end, first_event, last_event, flows_processed)
-        expected = run.get("expected_kind")
-        result: dict[str, Any] = {
-            "run_id": run["run_id"],
-            "scenario": run["scenario"],
-            "valid": reason is None,
-            "invalid_reason": reason,
-            "detected": None,
-            "latency_seconds": None,
-        }
-        if expected is not None:
-            deadline = end + GRACE_SECONDS.get(expected, DEFAULT_GRACE_SECONDS)
-            hits = [
-                index
-                for index, alert in enumerate(alerts)
-                if alert_kind(alert) == expected
-                and start <= alert["epoch"] <= deadline
-                and alert_source(alert) in (None, run.get("source_ip"))
-            ]
-            matched.update(hits)
-            if reason is None:
-                result["detected"] = bool(hits)
-                if hits:
-                    result["latency_seconds"] = min(alerts[i]["epoch"] for i in hits) - start
-        results.append(result)
+        kinds = run.get("expected_kinds") or [run.get("expected_kind")]
+        for expected in kinds:
+            scenario = run["scenario"] if len(kinds) == 1 else f"{run['scenario']} [{expected}]"
+            result: dict[str, Any] = {
+                "run_id": run["run_id"],
+                "scenario": scenario,
+                "kind": expected,
+                "valid": reason is None,
+                "invalid_reason": reason,
+                "detected": None,
+                "latency_seconds": None,
+            }
+            if expected is not None:
+                deadline = min(
+                    end + GRACE_SECONDS.get(expected, DEFAULT_GRACE_SECONDS), next_start
+                )
+                hits = [
+                    index
+                    for index, alert in enumerate(alerts)
+                    if alert_kind(alert) == expected
+                    and start <= alert["epoch"] <= deadline
+                    and alert_source(alert) in (None, run.get("source_ip"))
+                ]
+                matched.update(hits)
+                if reason is None:
+                    result["detected"] = bool(hits)
+                    if hits:
+                        result["latency_seconds"] = min(alerts[i]["epoch"] for i in hits) - start
+            results.append(result)
     return results, matched
+
+
+def flow_stats(
+    run: dict[str, Any], flows: list[dict[str, Any]], clock_offset: float
+) -> dict[str, Any]:
+    """How the flow models judged the flows of one run.
+
+    A flow belongs to the run when it goes between the run's two hosts (either
+    direction, so the flow table's choice of source does not matter), on the run's
+    port if it has one, and starts inside the run. The verdict time is the record
+    time, which is when the flow ended and the engine scored it.
+    """
+    start, end = host_times(run, clock_offset)
+    hosts = {run.get("source_ip"), run.get("destination_ip")}
+    port = run.get("destination_port")
+    selected = []
+    for record in flows:
+        flow = record["flow"]
+        if {flow["source_ip"], flow["destination_ip"]} != hosts:
+            continue
+        if port is not None and port not in (flow["source_port"], flow["destination_port"]):
+            continue
+        if start - FLOW_SLACK_SECONDS <= flow["start_time"] <= end + FLOW_SLACK_SECONDS:
+            selected.append(record)
+
+    unscored = ("too_short", "not_evaluated")
+    scored = [r for r in selected if r["detection"]["label"] not in unscored]
+    stats: dict[str, Any] = {
+        "flows": len(selected),
+        "one_packet_flows": sum(r["flow"]["packet_count"] <= 1 for r in selected),
+        "model_scored": len(scored),
+        "model_suspicious": sum(r["detection"]["threat"] for r in scored),
+        "model_max_score": max((r["detection"]["score"] for r in scored), default=None),
+    }
+    compared = [r for r in selected if "comparison" in r]
+    if compared:
+        threats = [r for r in compared if r["comparison"]["detection"]["threat"]]
+        stats["p2_flows"] = len(compared)
+        stats["p2_threat_flows"] = len(threats)
+        stats["p2_first_verdict_seconds"] = (
+            min(r["epoch"] for r in threats) - start if threats else None
+        )
+        ends = [r["flow"]["end_reason"] for r in compared]
+        stats["end_reasons"] = {reason: ends.count(reason) for reason in sorted(set(ends))}
+    return stats
 
 
 def score(experiment_dir: Path) -> dict[str, Any]:
@@ -133,6 +200,11 @@ def score(experiment_dir: Path) -> dict[str, Any]:
     run_results, matched = _score_runs(
         runs, alerts, clock_offset, first_event, last_event, flows_processed
     )
+    flows = read_jsonl(experiment_dir / "flows.jsonl")
+    if flows:
+        by_run = {run["run_id"]: flow_stats(run, flows, clock_offset) for run in runs}
+        for result in run_results:
+            result["flow_stats"] = by_run[result["run_id"]]
 
     scenarios: dict[str, dict[str, Any]] = {}
     for result in run_results:
@@ -215,11 +287,46 @@ def to_markdown(summary: dict[str, Any]) -> str:
             f"max {resources['cpu_max_percent']:.2f}%, "
             f"RSS max {resources['rss_max_mb']:.0f} MB ({resources['samples']} samples)"
         )
+    lines += _flow_table(summary["runs"])
     invalid = [run for run in summary["runs"] if not run["valid"]]
     if invalid:
         lines += ["", "Invalid runs:"]
         lines += [f"- {run['run_id']}: {run['invalid_reason']}" for run in invalid]
     return "\n".join(lines) + "\n"
+
+
+def _number(value: float | None, digits: int) -> str:
+    return "-" if value is None else f"{value:.{digits}f}"
+
+
+def _flow_table(runs: list[dict[str, Any]]) -> list[str]:
+    seen: set[str] = set()
+    rows = []
+    for run in runs:
+        stats = run.get("flow_stats")
+        if stats is None or run["run_id"] in seen:
+            continue
+        seen.add(run["run_id"])
+        rows.append(
+            f"| {run['run_id']} | {stats['flows']} | {stats['one_packet_flows']} | "
+            f"{stats['model_suspicious']} / {stats['model_scored']} | "
+            f"{_number(stats['model_max_score'], 3)} | "
+            f"{stats.get('p2_threat_flows', '-')} / {stats.get('p2_flows', '-')} | "
+            f"{_number(stats.get('p2_first_verdict_seconds'), 1)} |"
+        )
+    if not rows:
+        return []
+    return [
+        "",
+        "Flows per run (Bot model = per-flow ML; P2 = comparison only, never alerted):",
+        "",
+        (
+            "| Run | Flows | 1-packet | Bot model suspicious / scored | Bot max score "
+            "| P2 threat / flows | P2 first verdict (s) |"
+        ),
+        "|---|---:|---:|---:|---:|---:|---:|",
+        *rows,
+    ]
 
 
 def write_results(experiment_dir: Path) -> dict[str, Any]:

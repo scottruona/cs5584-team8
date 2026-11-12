@@ -65,40 +65,61 @@ def test_payload_ignores_ethernet_padding() -> None:
     assert (info.source_ip, info.destination_ip) == (HOST, ATTACKER)
 
 
-def test_flow_table_builds_bidirectional_flow_and_closes_on_fin() -> None:
-    table = FlowTable(close_grace=2.0)
+def test_first_fin_ends_flow_and_teardown_becomes_appendix_flow() -> None:
+    # CICFlowMeter (CICIDS2017 version) ends a flow at the first FIN; the rest of
+    # the teardown forms a separate two-packet flow.
+    table = FlowTable()
     packets = [
         tcp(0.0, ATTACKER, 5000, HOST, 8080, "S"),
         tcp(0.1, HOST, 8080, ATTACKER, 5000, "SA"),
         tcp(0.2, ATTACKER, 5000, HOST, 8080, "PA", 100),
         tcp(0.5, HOST, 8080, ATTACKER, 5000, "PA", 300),
-        tcp(0.6, ATTACKER, 5000, HOST, 8080, "FA"),
-        tcp(0.7, HOST, 8080, ATTACKER, 5000, "FA"),
-        tcp(0.8, ATTACKER, 5000, HOST, 8080, "A"),
+        tcp(0.6, HOST, 8080, ATTACKER, 5000, "FA"),
     ]
-    for packet in packets:
-        assert table.add(packet) == []
+    finished = [flow for packet in packets for flow in table.add(packet)]
 
-    assert table.expire(now=1.0) == []
-    (flow,) = table.expire(now=3.0)
+    (main,) = finished
+    assert (main.source_ip, main.destination_port) == (ATTACKER, 8080)
+    assert (main.fwd_packets, main.bwd_packets) == (2, 3)
+    assert (main.fwd_bytes, main.bwd_bytes) == (100, 300)
+    assert main.duration == pytest.approx(0.6)
+    assert main.iat_max == pytest.approx(0.3)
+    assert main.end_reason == "fin"
 
-    assert (flow.source_ip, flow.destination_port) == (ATTACKER, 8080)
-    assert (flow.fwd_packets, flow.bwd_packets) == (4, 3)
-    assert (flow.fwd_bytes, flow.bwd_bytes) == (100, 300)
-    assert flow.duration == pytest.approx(0.8)
-    assert flow.iat_max == pytest.approx(0.3)
-    assert flow.end_reason == "fin"
-    assert len(table) == 0
+    # The client's FIN starts a new flow (a FIN on a new flow does not end it).
+    assert table.add(tcp(0.7, ATTACKER, 5000, HOST, 8080, "FA")) == []
+    assert table.add(tcp(0.8, HOST, 8080, ATTACKER, 5000, "A")) == []
+    (appendix,) = table.flush()
+    assert (appendix.fwd_packets, appendix.bwd_packets) == (1, 1)
+    assert appendix.byte_count == 0
+    assert appendix.source_ip == ATTACKER
 
 
-def test_flow_table_times_out_unanswered_probe() -> None:
+def test_rst_does_not_end_flow() -> None:
+    table = FlowTable()
+    assert table.add(syn(0.0, 22)) == []
+    assert table.add(tcp(0.01, HOST, 22, ATTACKER, 40000, "RA")) == []
+    assert len(table) == 1
+    (flow,) = table.flush()
+    assert (flow.fwd_packets, flow.bwd_packets) == (1, 1)
+
+
+def test_flow_ends_after_active_timeout() -> None:
     table = FlowTable(active_timeout=120.0)
     table.add(syn(0.0, 22))
 
-    assert table.expire(now=119.0) == []
-    (flow,) = table.expire(now=120.0)
+    assert table.expire(now=120.0) == []
+    (flow,) = table.expire(now=120.5)
     assert flow.packet_count == 1
     assert flow.end_reason == "timeout"
+
+
+def test_packet_after_timeout_starts_new_flow() -> None:
+    table = FlowTable(active_timeout=120.0)
+    table.add(syn(0.0, 22))
+    (old,) = table.add(syn(121.0, 22))
+    assert old.end_reason == "timeout"
+    assert len(table) == 1
 
 
 def test_scan_detector_alerts_once_per_cooldown() -> None:

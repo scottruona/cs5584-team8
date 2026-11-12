@@ -30,6 +30,8 @@ TESTBED = MONITORING_ROOT / "testbed"
 RUNS = TESTBED / "runs"
 VM_IP = "192.168.56.20"
 TIME_PORT = 18999
+# P2 baseline model: recorded beside each flow for comparison, never alerted on.
+P2_MODEL = MONITORING_ROOT / "model_artifacts" / "cicids2017_home_pc_decision_tree.joblib"
 NEW_GROUP = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
 
 
@@ -116,6 +118,10 @@ def start_engine(
         command += ["--iface", iface]
     if record_flows:
         command.append("--record-flows")
+        if P2_MODEL.is_file():
+            command += ["--compare-model", str(P2_MODEL)]
+        else:
+            exp.log(f"P2 model not found at {P2_MODEL}; no comparison is recorded")
     command += shlex.split(engine_args, posix=False)
     exp.metadata["engine_command"] = command
     exp.save_metadata()
@@ -289,17 +295,48 @@ def run_scan(exp: Experiment, args: argparse.Namespace) -> None:
         time.sleep(args.settle)
 
 
+def parse_size(text: str) -> tuple[int, int | None]:
+    """'REQ:RESP' in bytes of filler; 'default' keeps the plain GET and short reply."""
+    if text == "default":
+        return 0, None
+    request, _, response = text.partition(":")
+    return int(request), int(response)
+
+
 def run_beacons(exp: Experiment, args: argparse.Namespace) -> None:
     require_vm_running()
-    plan = [(port, i) for i in range(1, args.repeat + 1) for port in args.ports]
-    duration = len(plan) * (args.count * args.interval + args.pause) + 120
+    sizes = [parse_size(text) for text in args.sizes]
+    plan = [
+        (port, size, i)
+        for i in range(1, args.repeat + 1)
+        for port in args.ports
+        for size in sizes
+    ]
+    wait = args.count * args.interval * (1 + args.jitter)
+    duration = len(plan) * (wait + args.pause) + 120
     server = start_vm_server(exp, args.ports, duration)
     try:
         measure_clock_offset(exp)
         with Instruments(exp, args, record_flows=True):
-            for index, (port, i) in enumerate(plan):
-                run_id = f"beacon_{port}_{i:02d}"
-                record = run_beacon(VM_IP, port, args.interval, args.count, run_id)
+            for index, (port, (request, response), i) in enumerate(plan):
+                name = f"beacon_{port}"
+                if (request, response) != (0, None):
+                    name += f"_req{request}_resp{response}"
+                if args.jitter:
+                    name += f"_jitter{args.jitter:g}"
+                run_id = f"{name}_{i:02d}"
+                record = run_beacon(
+                    VM_IP,
+                    port,
+                    args.interval,
+                    args.count,
+                    run_id,
+                    request_bytes=request,
+                    response_bytes=response,
+                    jitter=args.jitter,
+                    seed=index,
+                    scenario=name,
+                )
                 append_jsonl(exp.dir / "ground_truth.jsonl", record)
                 exp.log(
                     f"[{index + 1}/{len(plan)}] {run_id} "
@@ -358,7 +395,19 @@ def parse_args() -> argparse.Namespace:
     beacon.add_argument("--ports", type=int, nargs="+", default=[8080, 443])
     beacon.add_argument("--interval", type=float, default=10.0)
     beacon.add_argument("--count", type=int, default=18)
-    beacon.add_argument("--pause", type=float, default=310.0)
+    beacon.add_argument(
+        "--pause",
+        type=float,
+        default=310.0,
+        help="Seconds between runs; below 300 the alert cooldowns hide later runs",
+    )
+    beacon.add_argument(
+        "--sizes",
+        nargs="+",
+        default=["default"],
+        help="Filler sizes as REQ:RESP bytes, e.g. 0:0 500:1000; 'default' is the plain GET",
+    )
+    beacon.add_argument("--jitter", type=float, default=0.0, help="Wait varies by +/- fraction")
     beacon.add_argument("--pcap-iface", help="dumpcap interface number from: dumpcap -D")
 
     normal = commands.add_parser("normal", help="Ordinary PC use; nothing but alerts is saved")

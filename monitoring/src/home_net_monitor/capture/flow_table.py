@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from home_net_monitor.capture.packet import PacketInfo
@@ -27,8 +27,6 @@ class _FlowState:
     bwd_bytes: int = 0
     iat_sum: float = 0.0
     iat_max: float = 0.0
-    fin_directions: set[bool] = field(default_factory=set)
-    close_reason: str = ""
 
     def add(self, packet: PacketInfo) -> None:
         forward = (packet.source_ip, packet.source_port) == (
@@ -46,12 +44,6 @@ class _FlowState:
         else:
             self.bwd_packets += 1
             self.bwd_bytes += packet.payload_bytes
-        if "R" in packet.tcp_flags:
-            self.close_reason = "rst"
-        elif "F" in packet.tcp_flags:
-            self.fin_directions.add(forward)
-            if len(self.fin_directions) == 2:
-                self.close_reason = "fin"
 
     def to_flow(self, end_reason: str) -> NetworkFlow:
         packets = self.fwd_packets + self.bwd_packets
@@ -77,21 +69,23 @@ class _FlowState:
 
 
 class FlowTable:
-    """Group packets into bidirectional flows.
+    """Group packets into bidirectional flows with the rules of the CICFlowMeter
+    version that produced CICIDS2017 (FlowGenerator.addPacket, commit eaa853d,
+    the oldest version in github.com/ahlashkari/CICFlowMeter):
 
-    A flow ends when TCP closes (RST, or FIN in both directions, plus a short grace
-    period for the final ACK) or when it reaches active_timeout seconds, as in
-    CICFlowMeter, which produced the training data.
+    - A FIN packet on an open flow is added and ends that flow at once; the other
+      side's FIN is not awaited.
+    - Packets after that start a new flow. The rest of the TCP teardown (the
+      other side's FIN and the last ACK) becomes a separate short "appendix" flow.
+    - RST does not end a flow.
+    - A flow ends active_timeout seconds after its first packet.
+
+    CICFlowMeter does not write flows with a single packet; the monitoring service
+    keeps such flows away from the model.
     """
 
-    def __init__(
-        self,
-        active_timeout: float = 120.0,
-        close_grace: float = 2.0,
-        max_flows: int = 100_000,
-    ) -> None:
+    def __init__(self, active_timeout: float = 120.0, max_flows: int = 100_000) -> None:
         self._active_timeout = active_timeout
-        self._close_grace = close_grace
         self._max_flows = max_flows
         self._flows: dict[FlowKey, _FlowState] = {}
 
@@ -103,32 +97,35 @@ class FlowTable:
         finished: list[NetworkFlow] = []
         key = flow_key(packet)
         state = self._flows.get(key)
-        if state is not None and packet.timestamp - state.first.timestamp >= self._active_timeout:
+        if state is not None and packet.timestamp - state.first.timestamp > self._active_timeout:
             finished.append(self._flows.pop(key).to_flow("timeout"))
             state = None
         if state is None:
+            # A new flow starts with any packet, including a FIN or RST.
             if len(self._flows) >= self._max_flows:
                 oldest = next(iter(self._flows))
                 finished.append(self._flows.pop(oldest).to_flow("evicted"))
             state = _FlowState(first=packet, last_seen=packet.timestamp)
             self._flows[key] = state
+            state.add(packet)
+            return finished
         state.add(packet)
+        if "F" in packet.tcp_flags:
+            finished.append(self._flows.pop(key).to_flow("fin"))
         return finished
 
     def expire(self, now: float) -> list[NetworkFlow]:
-        """End flows that closed or timed out by time now."""
+        """End flows older than active_timeout. CICFlowMeter ends them when the next
+        packet arrives or the capture ends; with no further packets the result is
+        the same flow."""
         finished = []
         for key, state in list(self._flows.items()):
-            if state.close_reason and now - state.last_seen >= self._close_grace:
-                finished.append(self._flows.pop(key).to_flow(state.close_reason))
-            elif now - state.first.timestamp >= self._active_timeout:
+            if now - state.first.timestamp > self._active_timeout:
                 finished.append(self._flows.pop(key).to_flow("timeout"))
         return finished
 
     def flush(self) -> list[NetworkFlow]:
         """End every open flow, for shutdown."""
-        finished = [
-            state.to_flow(state.close_reason or "shutdown") for state in self._flows.values()
-        ]
+        finished = [state.to_flow("shutdown") for state in self._flows.values()]
         self._flows.clear()
         return finished

@@ -3,7 +3,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from home_net_monitor.app import build_service
+from home_net_monitor.app import DEFAULT_BOT_MODEL, build_service
 
 
 def parse_args() -> argparse.Namespace:
@@ -28,6 +28,29 @@ def parse_args() -> argparse.Namespace:
         "--list-ifaces",
         action="store_true",
         help="Print capture interface names and exit",
+    )
+    parser.add_argument(
+        "--bot-model",
+        type=Path,
+        default=DEFAULT_BOT_MODEL,
+        help="Bot model file from work.train_bot (default: model_artifacts/bot_rf_v1.joblib)",
+    )
+    parser.add_argument(
+        "--no-bot",
+        action="store_true",
+        help="Turn off Bot detection and run port scan detection only",
+    )
+    parser.add_argument(
+        "--no-periodic",
+        action="store_true",
+        help="Turn off the connection-timing beacon rule",
+    )
+    parser.add_argument(
+        "--compare-model",
+        type=Path,
+        default=None,
+        help="P2 model file whose verdicts are added to flows.jsonl for comparison only. "
+        "Needs --record-flows.",
     )
     parser.add_argument(
         "--record-dir",
@@ -64,6 +87,9 @@ def main() -> None:
             record_dir=args.record_dir,
             record_flows=args.record_flows,
             iface=args.iface,
+            bot_model=None if args.no_bot else args.bot_model,
+            periodic=not args.no_periodic,
+            compare_model=args.compare_model,
         )
     except ValueError as error:
         raise SystemExit(str(error)) from error
@@ -72,4 +98,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

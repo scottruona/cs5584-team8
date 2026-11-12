@@ -38,13 +38,25 @@ class FlowRecorder:
     def __init__(self, path: Path) -> None:
         self._stream = _open_log(path)
 
-    def record(self, flow: NetworkFlow, features: FeatureVector, detection: Detection) -> None:
-        line = {
+    def record(
+        self,
+        flow: NetworkFlow,
+        features: FeatureVector,
+        detection: Detection,
+        comparison: dict[str, Any] | None = None,
+    ) -> None:
+        line: dict[str, Any] = {
             "epoch": time.time(),
             "flow": asdict(flow),
             "features": features,
             "detection": asdict(detection),
         }
+        if comparison is not None:
+            # A reference model's verdict, kept for experiments; never an alert.
+            line["comparison"] = {
+                "features": comparison["features"],
+                "detection": asdict(comparison["detection"]),
+            }
         self._stream.write(json.dumps(line, default=json_default) + "\n")
 
     def close(self) -> None:

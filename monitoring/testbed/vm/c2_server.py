@@ -1,7 +1,9 @@
 """Harmless C2 stand-in that runs inside the VM.
 
-It answers GET requests with a short text and logs each request. /time returns the VM
-clock so the Windows host can measure the clock offset. It executes nothing it receives.
+It answers GET and POST requests with a short text and logs each request. /time returns
+the VM clock so the Windows host can measure the clock offset. ?size=N makes the reply
+N filler bytes, for size experiments. A POST body is read and discarded. It executes
+nothing it receives.
 """
 
 from __future__ import annotations
@@ -12,6 +14,10 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+MAX_REPLY_BYTES = 65536
+MAX_BODY_BYTES = 65536
 
 _log_lock = threading.Lock()
 _log_path: Path | None = None
@@ -19,17 +25,30 @@ _log_path: Path | None = None
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
-        if self.path == "/time":
+        self._reply(received=0)
+
+    def do_POST(self) -> None:
+        length = min(int(self.headers.get("Content-Length", 0) or 0), MAX_BODY_BYTES)
+        self.rfile.read(length)
+        self._reply(received=length)
+
+    def _reply(self, received: int) -> None:
+        url = urlsplit(self.path)
+        if url.path == "/time":
             body = json.dumps({"epoch": time.time()}).encode()
         else:
-            body = b"no-task"
-            self._log_request()
+            size = parse_qs(url.query).get("size", [None])[0]
+            if size is not None and size.isdigit():
+                body = b"y" * min(int(size), MAX_REPLY_BYTES)
+            else:
+                body = b"no-task"
+            self._log_request(received, len(body))
         self.send_response(200)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
 
-    def _log_request(self) -> None:
+    def _log_request(self, received: int, sent: int) -> None:
         if _log_path is None:
             return
         record = {
@@ -37,6 +56,9 @@ class Handler(BaseHTTPRequestHandler):
             "client": self.client_address[0],
             "port": self.server.server_address[1],
             "path": self.path,
+            "method": self.command,
+            "body_received": received,
+            "body_sent": sent,
         }
         with _log_lock, _log_path.open("a", encoding="utf-8") as stream:
             stream.write(json.dumps(record) + "\n")
