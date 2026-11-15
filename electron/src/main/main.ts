@@ -3,6 +3,7 @@ import path from 'node:path';
 import started from 'electron-squirrel-startup';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { installExtension, REACT_DEVELOPER_TOOLS } from 'electron-devtools-installer'
+import { registerRoute} from '@/lib/electron-router-dom'
 
 // Handle creating/removing shortcuts on Windows when installing/uninstalling.
 if (started) {
@@ -106,6 +107,12 @@ app.whenReady().then(() => {
   startMonitoring();
   
   createWindow();
+
+  registerRoute({
+    id: 'main',
+    browserWindow: window,
+    htmlFile: path.join(__dirname, '../index.html')
+  })
 
   // On OS X it's common to re-create a window in the app when the
   // dock icon is clicked and there are no other windows open.

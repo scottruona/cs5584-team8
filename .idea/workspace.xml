@@ -1,0 +1,231 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="AutoImportSettings">
+    <option name="autoReloadType" value="SELECTIVE" />
+  </component>
+  <component name="ChangeListManager">
+    <list default="true" id="9e42af2a-9870-4e67-8bb3-37e0250241d7" name="Changes" comment="Electron fixes for Windows">
+      <change afterPath="$PROJECT_DIR$/electron/src/lib/electron-router-dom.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/electron/package-lock.json" beforeDir="false" afterPath="$PROJECT_DIR$/electron/package-lock.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/electron/package.json" beforeDir="false" afterPath="$PROJECT_DIR$/electron/package.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/electron/src/main.ts" beforeDir="false" afterPath="$PROJECT_DIR$/electron/src/main/main.ts" afterDir="false" />
+    </list>
+    <option name="SHOW_DIALOG" value="false" />
+    <option name="HIGHLIGHT_CONFLICTS" value="true" />
+    <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
+    <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="Git.Settings">
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
+    <option name="SET_USER_NAME_GLOBALLY" value="false" />
+  </component>
+  <component name="GitHubPullRequestSearchHistory">{
+  &quot;lastFilter&quot;: {
+    &quot;state&quot;: &quot;OPEN&quot;,
+    &quot;assignee&quot;: &quot;scottruona&quot;
+  }
+}</component>
+  <component name="GithubPullRequestsUISettings">{
+  &quot;selectedUrlAndAccountId&quot;: {
+    &quot;url&quot;: &quot;https://github.com/scottruona/cs5584-team8.git&quot;,
+    &quot;accountId&quot;: &quot;141b7b13-ffe2-4ce0-ba03-2135903cba1c&quot;
+  }
+}</component>
+  <component name="McpProjectServerCommands">
+    <commands />
+    <urls />
+  </component>
+  <component name="NextEditCompletionFeaturesState">
+    <decayedCancelled>
+      <entry key="MS100" value="1.0" />
+      <entry key="MS500" value="1.0000963070342026" />
+      <entry key="S2" value="1.1102340128697248" />
+      <entry key="S5" value="1.9946002046594056" />
+      <entry key="S10" value="3.933196012209969" />
+      <entry key="S30" value="7.576427655026126" />
+      <entry key="S60" value="9.477438338831671" />
+      <entry key="M2" value="12.902617247006997" />
+      <entry key="M5" value="21.331951101092656" />
+      <entry key="M10" value="27.709385082122616" />
+      <entry key="M15" value="30.596567462745952" />
+      <entry key="M30" value="34.00617116027615" />
+      <entry key="H1" value="37.962521325028554" />
+      <entry key="H2" value="62.4452290250219" />
+      <entry key="H4" value="128.31670667083696" />
+      <entry key="D1" value="301.238423432545" />
+      <entry key="W1" value="354.1900018117929" />
+    </decayedCancelled>
+    <decayedSelected>
+      <entry key="MS100" value="0.0" />
+      <entry key="MS500" value="8.1331149613958E-253" />
+      <entry key="S2" value="9.496514327241988E-64" />
+      <entry key="S5" value="6.181038120324333E-26" />
+      <entry key="S10" value="2.515089986870359E-13" />
+      <entry key="S30" value="8.495437380226278E-5" />
+      <entry key="S60" value="0.014552163020223403" />
+      <entry key="M2" value="0.20403941476623483" />
+      <entry key="M5" value="1.0180224949818897" />
+      <entry key="M10" value="1.7460207778025172" />
+      <entry key="M15" value="2.090840645669847" />
+      <entry key="M30" value="2.504341509746661" />
+      <entry key="H1" value="2.7562069600713" />
+      <entry key="H2" value="3.078419749277608" />
+      <entry key="H4" value="3.7248264270882445" />
+      <entry key="D1" value="5.389855682955287" />
+      <entry key="W1" value="5.904408571895721" />
+    </decayedSelected>
+    <decayedShown>
+      <entry key="MS100" value="0.9012504626108302" />
+      <entry key="MS500" value="0.9795107802388476" />
+      <entry key="S2" value="1.1034884475148035" />
+      <entry key="S5" value="1.9894662208477445" />
+      <entry key="S10" value="3.929058909725093" />
+      <entry key="S30" value="7.574296390899419" />
+      <entry key="S60" value="9.488514747529594" />
+      <entry key="M2" value="13.093118472097984" />
+      <entry key="M5" value="22.326480151900086" />
+      <entry key="M10" value="29.43594504298773" />
+      <entry key="M15" value="32.67203585356106" />
+      <entry key="M30" value="36.501399574897405" />
+      <entry key="H1" value="40.71375238268011" />
+      <entry key="H2" value="65.52097442236857" />
+      <entry key="H4" value="132.04005796464057" />
+      <entry key="D1" value="306.6279805308524" />
+      <entry key="W1" value="360.09436548733123" />
+    </decayedShown>
+  </component>
+  <component name="ProjectColorInfo">{
+  &quot;associatedIndex&quot;: 0,
+  &quot;fromUser&quot;: false
+}</component>
+  <component name="ProjectId" id="3M6cyBqF8BOrvkkWSZdBq06Z8n3" />
+  <component name="ProjectViewState">
+    <option name="hideEmptyMiddlePackages" value="true" />
+    <option name="showLibraryContents" value="true" />
+  </component>
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;JavaScript Debug.index.html.executor&quot;: &quot;Run&quot;,
+    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
+    &quot;Node.js.Electron (Main).executor&quot;: &quot;Run&quot;,
+    &quot;Node.js.Unnamed.executor&quot;: &quot;Run&quot;,
+    &quot;Python.main.executor&quot;: &quot;Run&quot;,
+    &quot;RunOnceActivity.MCP Project settings loaded&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;main&quot;,
+    &quot;git.auto.fetch.suggestion.counter&quot;: &quot;2&quot;,
+    &quot;ignore.virus.scanning.warn.message&quot;: &quot;true&quot;,
+    &quot;javascript.preferred.runtime.type.id&quot;: &quot;node&quot;,
+    &quot;last_opened_file_path&quot;: &quot;D:/cs5584-team8&quot;,
+    &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
+    &quot;node.js.detected.package.jshint&quot;: &quot;true&quot;,
+    &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
+    &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
+    &quot;node.js.selected.package.jshint&quot;: &quot;&quot;,
+    &quot;node.js.selected.package.tslint&quot;: &quot;(autodetect)&quot;,
+    &quot;nodejs_interpreter_path&quot;: &quot;C:/Users/scott/AppData/Roaming/JetBrains/PyCharm2026.3/node/versions/26.13.1/node&quot;,
+    &quot;nodejs_package_manager_path&quot;: &quot;npm&quot;,
+    &quot;npm.start.executor&quot;: &quot;Run&quot;,
+    &quot;python.packages.toolwindow.project.migrated.to.right.top.v2&quot;: &quot;true&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;ml.llm.LLMThirdPartyAiProvidersConfigurable&quot;,
+    &quot;ts.external.directory.path&quot;: &quot;C:\\Users\\scott\\AppData\\Local\\JetBrains\\WebStorm2026.3\\ts-go-native-preview\\v7.1.0-dev.jetbrains.20261006.2\\node_modules\\@typescript\\typescript-win32-x64\\lib&quot;
+  }
+}</component>
+  <component name="RecentsManager">
+    <key name="MoveFile.RECENT_KEYS">
+      <recent name="D:\cs5584-team8\electron\src\main" />
+      <recent name="D:\cs5584-team8\electron\src" />
+    </key>
+  </component>
+  <component name="RunManager">
+    <configuration name="start" type="js.build_tools.npm" nameIsGenerated="true">
+      <package-json value="$PROJECT_DIR$/electron/package.json" />
+      <command value="run" />
+      <scripts>
+        <script value="start" />
+      </scripts>
+      <node-interpreter value="project" />
+      <envs />
+      <method v="2" />
+    </configuration>
+  </component>
+  <component name="SharedIndexes">
+    <attachedChunks>
+      <set>
+        <option value="bundled-js-predefined-d6986cc7102b-56aff7b04f6f-JavaScript-WS-263.7307.202" />
+      </set>
+    </attachedChunks>
+  </component>
+  <component name="TaskManager">
+    <task active="true" id="Default" summary="Default task">
+      <changelist id="9e42af2a-9870-4e67-8bb3-37e0250241d7" name="Changes" comment="" />
+      <created>1794674709995</created>
+      <option name="number" value="Default" />
+      <option name="presentableId" value="Default" />
+      <updated>1794674709995</updated>
+      <workItem from="1794674874787" duration="114000" />
+      <workItem from="1794675002317" duration="107000" />
+      <workItem from="1794675121459" duration="1197000" />
+      <workItem from="1794676517832" duration="685000" />
+      <workItem from="1794677214585" duration="82000" />
+      <workItem from="1794677309503" duration="536000" />
+      <workItem from="1794677880022" duration="2278000" />
+      <workItem from="1794681821225" duration="1075000" />
+      <workItem from="1794682911364" duration="269000" />
+      <workItem from="1794683195274" duration="1253000" />
+      <workItem from="1794684668253" duration="1961000" />
+      <workItem from="1794686645217" duration="182000" />
+      <workItem from="1794686840032" duration="5486000" />
+    </task>
+    <task id="LOCAL-00001" summary="Electron fixes for Windows">
+      <option name="closed" value="true" />
+      <created>1794688033597</created>
+      <option name="number" value="00001" />
+      <option name="presentableId" value="LOCAL-00001" />
+      <option name="project" value="LOCAL" />
+      <updated>1794688033597</updated>
+    </task>
+    <option name="localTasksCounter" value="2" />
+    <servers />
+  </component>
+  <component name="TypeScriptGeneratedFilesManager">
+    <option name="version" value="3" />
+  </component>
+  <component name="Vcs.Log.Tabs.Properties">
+    <option name="TAB_STATES">
+      <map>
+        <entry key="MAIN">
+          <value>
+            <State>
+              <option name="CUSTOM_BOOLEAN_PROPERTIES">
+                <map>
+                  <entry key="Show.Git.Branches" value="true" />
+                </map>
+              </option>
+              <option name="FILTERS">
+                <map>
+                  <entry key="branch">
+                    <value>
+                      <list>
+                        <option value="HEAD" />
+                      </list>
+                    </value>
+                  </entry>
+                </map>
+              </option>
+            </State>
+          </value>
+        </entry>
+      </map>
+    </option>
+  </component>
+  <component name="VcsManagerConfiguration">
+    <MESSAGE value="Electron fixes for Windows" />
+    <option name="LAST_COMMIT_MESSAGE" value="Electron fixes for Windows" />
+  </component>
+  <component name="com.intellij.coverage.CoverageDataManagerImpl">
+    <SUITE FILE_PATH="coverage/cs5584_team8$main.coverage" NAME="main Coverage Results" MODIFIED="1794683747824" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/qt" />
+  </component>
+</project>
