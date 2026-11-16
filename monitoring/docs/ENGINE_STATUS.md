@@ -1,6 +1,13 @@
 # Monitoring Engine: What We Did and What We Found
 
-Status as of 2026-11-12. Owner: monitoring engine / ML.
+Status as of 2026-11-16. Owner: monitoring engine / ML.
+
+**Summary**
+
+- A rule catches port scans: 6/6 live, and all 4 wide scans in a full day of real traffic.
+- A timing rule catches beacons: 3/3 jittered live beacons, and all 5 infected hosts in real traffic.
+  - It also flags regular benign services, about 7.7 alerts per host-hour on a benign-only day.
+- Flow-level ML trained on CICIDS2017 learned fingerprints (port, padding, message size) rather than bot behavior.
 
 ## 1. Check whether the P2 model works on real traffic
 
@@ -52,20 +59,87 @@ No real malware is used, and all traffic stays inside 192.168.56.0/24. `testbed/
 
 The three detectors run in parallel, and any one can raise an alert. Chaining them would lose detections: in ③ the ML would have blocked all three hits.
 
-## 4. Caveats
+## 4. Replay of a full day of real traffic (CICIDS2017 PCAP)
 
-- ② is a preliminary run: the Windows firewall filtered every port, and only 3 runs were done per scan type.
-- ③ ran one run per jitter level, on a beacon we had already used in earlier tests.
-- The periodic rule's false-positive rate on normal use is **not yet measured**. This is the main open risk, because the same property that catches jittered beacons can also catch slightly regular normal apps.
+**Goal:** the testbed only had our own simulated beacon. To check the detectors on a real bot and on a full day of benign traffic, we replayed the original CICIDS2017 PCAPs through the engine without filtering.
 
-## 5. Next
+- Friday (bot and attacks): 10.0M packets, 8.0 h.
+- Monday (benign only): 11.7M packets, 8.1 h.
 
-1. **Normal-use false-positive run (2 h, NordVPN off).** This decides whether the periodic rule stays as is. Thresholds are frozen until then.
+**Method**
+
+- `src/work/replay_pcap.py` feeds the PCAP to the engine offline, using packet timestamps. It uses the same detectors and default thresholds as live capture.
+  - Its fast parser matches the engine's Scapy conversion: 0 mismatches on Friday's first 200k packets. See `tests/test_replay_pcap.py`.
+  - A full day takes about 150 s (about 70k packets/s).
+- `src/work/score_replay.py` scores alerts against the TrafficLabelling CSV labels by IP pair. The bot is ARES (C2 205.174.165.73, 5 infected hosts), per the dataset page.
+
+```
+python -m work.replay_pcap datasets/pcap/Friday-WorkingHours.pcap --out reports/replay_friday
+```
+
+| Detector | Attack detection (Friday) | Benign false alarms (Friday) | Benign false alarms (Monday) | Fair test? |
+|---|---|---|---|---|
+| Scan rule | All 4 wide scans | 1 | **0** | Yes |
+| Bot RF + repeat rule | **5/5** infected hosts, 30–41 s | 1 | **0** | **No**: trained on these ARES flows and on Monday's benign flows |
+| Periodic rule | **5/5** infected hosts, 51–429 s | **555** (69 services) | **745** (12 hosts, 144 services) | Yes |
+
+**What this shows**
+
+- **Scan rule:** near-perfect on real traffic. One window that the dataset labels PortScan (13:55–14:16 local) only touched 5 ports repeatedly. That is not a port scan by our definition, so it is not counted as a miss.
+- **Bot RF:** its flow-level suspect rate is 74.3% of the engine-built Bot flows, and the benign rate is 0.54–0.61% (0.47% at training). This confirms the features match between the CSV and the engine on real bot traffic. It is not a detection-rate claim, because the model was trained on this bot. It only fired while ARES was exchanging commands (10:04–10:59). It missed the ~101 s heartbeat that continued all day.
+- **Periodic rule:** caught all 5 real bots in a fair test, but raised **about 7.7 false alarms per host-hour** on Monday.
+  - The sources were SMB (445/139), domain-controller LDAP (389/3268), FTP (21), and external HTTPS/HTTP polling.
+  - Their median interval CV is 0.008, as regular as the bot, so no CV threshold separates them.
+  - Even counting only external destinations leaves 380 alerts on Monday.
+  - **Timing regularity alone cannot separate benign polling from a bot.**
+  - CICIDS2017's benign traffic comes from scripted agents and may be more regular than a real user. OS services such as SMB and LDAP behave the same either way.
+- **Attack traffic, wrong alert type:** during the scan and DoS windows, the attacker pair also raised 1,092 `botnet_beacon` and 1,990 `periodic_beacon` alerts. They are on real attacks, but the kind is wrong and the volume is a flood.
+
+**Decision for P3:** no thresholds were changed after seeing Friday. Tuning, if any, must use Monday and be re-tested on Friday. The periodic rule's alerts should be shown as "needs review", not as confirmed threats. The engine does not yet carry a severity field, so the UI has to map it from `kind`.
+
+## 5. Comparison with an existing detector (Suricata)
+
+**Setup**
+
+- Suricata 8.0.8 (Windows) with ET Open rules (2026-11-13), run offline (`-r`) on the packets recorded during the live tests.
+  - 51,708 of 51,717 rules loaded. The 9 excluded rules use `file.magic`, which the Windows build does not support (archive-file rules unrelated to scans or C2).
+  - Settings: checksum validation off (`-k none`). `HOME_NET` is the protected host only (192.168.56.1/32), so the VM counts as external.
+- Same packets and the same ground truth as our engine. We compare detection only, not latency or resource use.
+- Note: the Windows build writes local time (UTC−5) in `eve.json` but labels it `-0600`. Alerts were matched to runs after correcting this.
+
+| Recorded runs | Suricata + ET Open | Our engine |
+|---|---|---|
+| nmap scans (3 SYN + 3 connect, top 200 ports) | **6/6**, first alert 2.1–3.8 s (packet time) | **6/6**, 1.4–2.1 s (live, including processing) |
+| Simulated beacons (9 runs) | 9/9, **all from ET INFO rules** | 0/9 periodic (these runs used 5 check-ins or a 2 s interval, outside the rule's range), Bot RF 1/8 |
+
+- **Scans:** Suricata's alerts all came from "suspicious inbound to a database port" (1433, 1521, 3306, 5432) and SSH-scan rules. A scan that avoids those ports may not trigger them (not tested). Our rule does not depend on which ports are probed.
+- **Beacons:** every Suricata alert came from one of three rules:
+  - the Python-urllib User-Agent
+  - the Python BaseHTTP server banner
+  - plain HTTP on port 443
+
+  These are artifacts of our Python simulator, not beacon behavior. A real bot using TLS or a normal User-Agent would not trigger them. This mirrors the dataset problem: a detector can key on incidental features of its test traffic.
+- **Not comparable yet:**
+  - The jittered-beacon runs where the periodic rule scored 3/3 were not recorded.
+  - Suricata on the Friday and Monday PCAPs has not been run.
+
+## 6. Caveats
+
+- The scan test in §3 ② is a preliminary run: the Windows firewall filtered every port, and only 3 runs were done per scan type.
+- §3 ③ ran one run per jitter level, on a beacon we had already used in earlier tests.
+- Only 3 of 8 testbed runs have packet recordings, so the Suricata comparison is small.
+- The periodic rule's false alarms are measured on CICIDS2017 (§4) but not yet on a real home PC.
+
+## 7. Next
+
+1. **Normal-use run on a real PC (2 h, VPN off):** false alarms and resource use under everyday activity. Normal-use runs save no packets.
    ```
    python testbed/host/run_experiment.py --iface Wi-Fi normal --minutes 120 --activity "web, streaming"
    ```
-2. **Official measurements** for the P3 tables: scan with 10 repeats per type, and beacon.
-3. **UI:** there is a new alert kind, `periodic_beacon`, alongside `port_scan` and `botnet_beacon`.
+2. **Official measurements** for the P3 tables: scan with 10 repeats per type, and beacon. Record packets (`--pcap-iface`) so Suricata can be run on the same traffic.
+3. **UI:** alert kinds are `port_scan`, `botnet_beacon`, and `periodic_beacon`. Show `periodic_beacon` as "needs review". Show "not protected" when heartbeats stop or a `capture.error` event arrives.
 4. **Future work (after P3):**
+   - Reduce periodic-rule false alarms with additional evidence (rare destination, ML suspicion), tuned on Monday and tested on Friday.
+   - Suricata on the Friday/Monday PCAPs. A fair beacon test with a realistic User-Agent and TLS.
    - Bot data from more families (e.g., CSE-CIC-IDS2018), evaluated leave-one-family-out.
    - ML on multi-flow features (interval statistics per host pair) instead of single flows.
