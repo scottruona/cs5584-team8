@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { app, BrowserWindow } from 'electron';
 import path from 'node:path';
 import started from 'electron-squirrel-startup';
@@ -49,14 +50,20 @@ function startMonitoring() {
     'monitoring',
   );
 
-  const pythonCommand = process.platform === 'win32'
-    ? 'python'
-    : 'python3';
+  // for monitoring engine Python (prefers monitoring/.venv)
+  const venvPython = process.platform === 'win32'
+    ? path.join(monitoringDirectory, '.venv', 'Scripts', 'python.exe')
+    : path.join(monitoringDirectory, '.venv', 'bin', 'python');
+  const pythonCommand = fs.existsSync(venvPython)
+    ? venvPython
+    : (process.platform === 'win32' ? 'python' : 'python3');
+  // Capture interface (env HOME_NET_IFACE, default Wi-Fi)
+  const iface = process.env.HOME_NET_IFACE ?? 'Wi-Fi';
 
   // execute monitoring engine  (with interval option of monitor engine)
   monitoringProcess = spawn(
     pythonCommand,
-    ['-m', 'home_net_monitor', '--interval', '5'],
+    ['-m', 'home_net_monitor', '--interval', '5', '--iface', iface],
     {
       cwd: monitoringDirectory,
       env: {
