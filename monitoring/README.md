@@ -26,8 +26,17 @@ home-net-monitor --iface "Wi-Fi"        # monitor that interface (runs until sto
 home-net-monitor --once                 # one cycle, then exit (no capture without --iface)
 ```
 
-Without `--iface` nothing is captured. Each output line is a JSON event for the
-Electron main process. Use `Ctrl+C` or send a stop signal to stop the process.
+Without `--iface` nothing is captured. The command-line program writes one JSON event
+per line for an Electron main process. Use `Ctrl+C` or send a stop signal to stop it.
+
+## Embedding in the Qt application
+
+The Python Qt app can use the engine directly instead of starting the command-line
+program. Build it with `home_net_monitor.app.build_service`, provide an `EventSink`
+that forwards events through Qt signals, and call
+`service.run(install_signal_handlers=False)` from a `QThread`. Stop it with
+`service.stop()`. Do not update Qt widgets directly from the event sink; handle the
+signals on the GUI thread.
 
 Detectors (all run in parallel; any one can raise an alert):
 
@@ -58,14 +67,14 @@ python -m home_net_monitor --iface "Wi-Fi"
 - `capture/`: Collects packets or network flows.
 - `features/`: Converts network data into ML features.
 - `detection/`: Loads the model and detects threats.
-- `service/`: Manages the process and sends events to Electron.
+- `service/`: Manages packet processing and emits monitoring events.
 - `model_artifacts/`: Stores trained model files for deployment.
 - `tests/`: Contains pipeline unit tests.
 
 - `testbed/`: Controlled attack experiments (VM scanner, beacon); see `testbed/README.md`.
 
-Only the Electron main process should manage this program.
-The Renderer should not start the Python process directly.
+Electron should start the command-line program from its main process, not its Renderer.
+The Qt app can instead embed the Python service as described above.
 
 ## Bot model
 

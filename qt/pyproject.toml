@@ -2,8 +2,12 @@
 name = "HomeNetMonitorQt"
 version = "0.1.0"
 dependencies = [
+    "home-net-monitor",
     "pyside6>=6.12.0",
 ]
 
 [tool.pyside6-project]
 files = ["main.py"]
+
+[tool.uv.sources]
+home-net-monitor = { path = "../monitoring", editable = true }

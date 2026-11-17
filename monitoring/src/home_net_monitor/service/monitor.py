@@ -63,9 +63,10 @@ class MonitoringService:
         self._capture_error_reported = False
         self._reset_counters()
 
-    def run(self, once: bool = False) -> None:
+    def run(self, once: bool = False, install_signal_handlers: bool = True) -> None:
         self._running = True
-        self._install_signal_handlers()
+        if install_signal_handlers:
+            self._install_signal_handlers()
         self._packet_source.start()
         self._event_sink.emit(
             "service.started", {"interval_seconds": self._interval_seconds, **self._startup_info}

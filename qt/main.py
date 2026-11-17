@@ -1,10 +1,11 @@
 # This Python file uses the following encoding: utf-8
 import sys
 
-from PySide6.QtWidgets import QApplication, QMainWindow, QHBoxLayout, QTabWidget, QTextEdit
+from pages.monitor import MonitorPage
 from PySide6.QtCore import Qt
-
+from PySide6.QtWidgets import QApplication, QMainWindow
 from widgets.sidebar import Sidebar
+
 
 class MainWindow(QMainWindow):
     def __init__(self, parent=None):
@@ -13,13 +14,7 @@ class MainWindow(QMainWindow):
         self.setMinimumHeight(480)
         self.setWindowTitle("HomeNetMonitor")
         self.addToolBar(Qt.LeftToolBarArea, Sidebar())
-
-        tabs = QTabWidget()
-        tabs.setTabPosition(QTabWidget.West)
-
-        tabs.addTab(Sidebar(), "Sidebar")
-        tabs.addTab(QTextEdit(), "Main Content")
-
+        self.setCentralWidget(MonitorPage(self))
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
