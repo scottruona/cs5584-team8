@@ -1,5 +1,6 @@
 # This Python file uses the following encoding: utf-8
 import sys
+from multiprocessing import freeze_support
 
 from pages.configure import ConfigurePage
 from pages.monitor import MonitorPage
@@ -31,7 +32,9 @@ class MainWindow(QMainWindow):
             lambda: pages.setCurrentWidget(configure_page)
         )
 
+
 if __name__ == "__main__":
+    freeze_support()
     app = QApplication(sys.argv)
 
     widget = MainWindow()

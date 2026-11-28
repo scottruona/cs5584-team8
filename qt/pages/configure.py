@@ -1,15 +1,12 @@
 from __future__ import annotations
 
-import json
 import subprocess
-import sys
 from collections import Counter
-from pathlib import Path
 from typing import Any
 
+from config_scripts.config_check import run_checks
 from PySide6 import QtCore, QtGui, QtWidgets
 
-CONFIG_CHECK_SCRIPT = Path(__file__).resolve().parents[1] / "config_scripts" / "config_check.py"
 CHECK_NAMES = {
     "network_visibility": "Network visibility",
     "firewall_status": "Firewall",
@@ -34,19 +31,16 @@ class _ConfigCheckWorker(QtCore.QObject):
     @QtCore.Slot()
     def run(self) -> None:
         try:
-            result = subprocess.run(
-                [sys.executable, str(CONFIG_CHECK_SCRIPT)],
-                capture_output=True,
-                check=True,
-                text=True,
-                timeout=30,
-            )
-            results = json.loads(result.stdout)
+            results = run_checks()
             if not isinstance(results, dict):
                 raise TypeError("Configuration check returned an invalid result.")
-        except subprocess.CalledProcessError as error:
-            self.failed.emit(error.stderr.strip() or str(error))
-        except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError, TypeError) as error:
+        except (
+            OSError,
+            subprocess.SubprocessError,
+            IndexError,
+            KeyError,
+            TypeError,
+        ) as error:
             self.failed.emit(str(error))
         else:
             self.results_ready.emit(results)

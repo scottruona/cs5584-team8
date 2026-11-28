@@ -7,8 +7,18 @@ pshell_path = os.environ["WINDIR"] + "\\System32\\WindowsPowerShell\\v1.0\\power
 
 report = {}
 
+
+def _run_powershell(command):
+    return subprocess.run(
+        [pshell_path, command],
+        capture_output=True,
+        text=True,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+    )
+
+
 def get_network_visibility():
-    res = subprocess.run([pshell_path, 'Get-NetConnectionProfile | Out-String | Select-String -Pattern Public'], capture_output=True, text=True)
+    res = _run_powershell('Get-NetConnectionProfile | Out-String | Select-String -Pattern Public')
     if len(res.stdout) > 0:
         report["network_visibility"] = {
             "result": "Public",
@@ -24,7 +34,7 @@ def get_network_visibility():
 
 
 def get_firewall_status():
-    res = subprocess.run([pshell_path, 'Get-NetFirewallProfile | Where-Object Enabled -eq "True" | measure | select -expand Count'], capture_output=True, text=True)
+    res = _run_powershell('Get-NetFirewallProfile | Where-Object Enabled -eq "True" | measure | select -expand Count')
     if res.stdout != "3":
         report["firewall_status"] = {
             "result": "Missing firewall protections",
@@ -41,7 +51,7 @@ def get_firewall_status():
 
 
 def get_remote_desktop_status():
-    res = subprocess.run([pshell_path, 'Get-ItemPropertyValue "HKLM:\\System\\CurrentControlSet\\Control\\Terminal Server" fDenyTSConnections'], capture_output=True, text=True)
+    res = _run_powershell('Get-ItemPropertyValue "HKLM:\\System\\CurrentControlSet\\Control\\Terminal Server" fDenyTSConnections')
     if res.stdout.startswith("0"):
         report["remote_desktop"] = {
             "result": "Enabled",
@@ -56,7 +66,7 @@ def get_remote_desktop_status():
         }
 
 def check_llmnr():
-    res = subprocess.run([pshell_path, '$(Get-ItemProperty -Path "HKLM:\\Software\\Policies\\Microsoft\\Windows NT\\DNSClient" -name EnableMulticast).EnableMulticast'], capture_output=True, text=True)
+    res = _run_powershell('$(Get-ItemProperty -Path "HKLM:\\Software\\Policies\\Microsoft\\Windows NT\\DNSClient" -name EnableMulticast).EnableMulticast')
     if res.stdout.startswith("1"):
         report["LLMNR"] = {
             "result": "Enabled",
@@ -72,7 +82,7 @@ def check_llmnr():
 
 
 def check_defender():
-    res = subprocess.run([pshell_path, 'Get-MpPreference | Select-Object MAPSReporting, DisableRealtimeMonitoring, DisableScriptScanning | Format-Table -HideTableHeaders | Out-String'], capture_output=True, text=True)
+    res = _run_powershell('Get-MpPreference | Select-Object MAPSReporting, DisableRealtimeMonitoring, DisableScriptScanning | Format-Table -HideTableHeaders | Out-String')
     output = res.stdout.replace("\n", "")
     output = re.sub(r"\s+", " ", output.strip()).split(" ")
 
@@ -116,10 +126,15 @@ def check_defender():
         }
 
 
-if __name__ == "__main__":
+def run_checks():
+    report.clear()
     get_network_visibility()
     get_firewall_status()
     get_remote_desktop_status()
     check_llmnr()
     check_defender()
-    print(json.dumps(report, indent=2))
+    return report.copy()
+
+
+if __name__ == "__main__":
+    print(json.dumps(run_checks(), indent=2))
