@@ -89,9 +89,18 @@ python -m work.replay_pcap datasets/pcap/Friday-WorkingHours.pcap --out reports/
 - **Bot RF:** its flow-level suspect rate is 74.3% of the engine-built Bot flows, and the benign rate is 0.54–0.61% (0.47% at training). This confirms the features match between the CSV and the engine on real bot traffic. It is not a detection-rate claim, because the model was trained on this bot. It only fired while ARES was exchanging commands (10:04–10:59). It missed the ~101 s heartbeat that continued all day.
 - **Periodic rule:** caught all 5 real bots in a fair test, but raised **about 7.7 false alarms per host-hour** on Monday.
   - The sources were SMB (445/139), domain-controller LDAP (389/3268), FTP (21), and external HTTPS/HTTP polling.
-  - Their median interval CV is 0.008, as regular as the bot, so no CV threshold separates them.
   - Even counting only external destinations leaves 380 alerts on Monday.
-  - **Timing regularity alone cannot separate benign polling from a bot.**
+  - A stricter CV limit trades false alarms for evasion (analysis only; the threshold was not changed):
+
+    | CV limit | Monday false alarms | ARES hosts caught (Fri) | Our jittered beacon (CV 0.12 / 0.19) |
+    |---|---|---|---|
+    | ≤ 0.001 | 169 (1.7 per host-hour) | 5/5 | missed / missed |
+    | ≤ 0.01 | 334 (3.4) | 5/5 | missed / missed |
+    | ≤ 0.05 | 507 (5.2) | 5/5 | missed / missed |
+    | ≤ 0.2 (current) | 745 (7.7) | 5/5 | caught / caught |
+
+    ARES checks in on a fixed timer (median alert CV 0.0001), so it is caught at every limit. Even at ≤ 0.001, 40 benign services still alert. The jittered-beacon column uses the CV at which each testbed alert fired (§3 ③).
+  - **Timing regularity alone cannot separate benign polling from a bot without becoming easy to evade by adding jitter.**
   - CICIDS2017's benign traffic comes from scripted agents and may be more regular than a real user. OS services such as SMB and LDAP behave the same either way.
 - **Attack traffic, wrong alert type:** during the scan and DoS windows, the attacker pair also raised 1,092 `botnet_beacon` and 1,990 `periodic_beacon` alerts. They are on real attacks, but the kind is wrong and the volume is a flood.
 
@@ -110,27 +119,43 @@ python -m work.replay_pcap datasets/pcap/Friday-WorkingHours.pcap --out reports/
 | Recorded runs | Suricata + ET Open | Our engine |
 |---|---|---|
 | nmap scans (3 SYN + 3 connect, top 200 ports) | **6/6**, first alert 2.1–3.8 s (packet time) | **6/6**, 1.4–2.1 s (live, including processing) |
-| Simulated beacons (9 runs) | 9/9, **all from ET INFO rules** | 0/9 periodic (these runs used 5 check-ins or a 2 s interval, outside the rule's range), Bot RF 1/8 |
+| Beacons, 18 check-ins every 10 s, jitter 0 / ±30% / ±60% (3 runs) | **3/3, all from ET INFO rules** | **3/3** periodic (alert after 50.5 / 52.0 / 93.5 s; CV 0.0003 / 0.12 / 0.19), Bot RF 0/3 |
+| Earlier short beacons (9 runs: 5 check-ins, or 6 at 2 s intervals) | 9/9, **all from ET INFO rules** | 0/9 periodic (outside the rule's range: it needs ≥6 check-ins ≥5 s apart), Bot RF 1/8 |
 
 - **Scans:** Suricata's alerts all came from "suspicious inbound to a database port" (1433, 1521, 3306, 5432) and SSH-scan rules. A scan that avoids those ports may not trigger them (not tested). Our rule does not depend on which ports are probed.
 - **Beacons:** every Suricata alert came from one of three rules:
   - the Python-urllib User-Agent
   - the Python BaseHTTP server banner
-  - plain HTTP on port 443
+  - plain HTTP on port 443 (earlier short runs only)
 
-  These are artifacts of our Python simulator, not beacon behavior. A real bot using TLS or a normal User-Agent would not trigger them. This mirrors the dataset problem: a detector can key on incidental features of its test traffic.
-- **Not comparable yet:**
-  - The jittered-beacon runs where the periodic rule scored 3/3 were not recorded.
-  - Suricata on the Friday and Monday PCAPs has not been run.
+  These are artifacts of our Python simulator, not beacon behavior. A real bot using TLS or a normal User-Agent would not trigger them (expected, not tested). This mirrors the dataset problem: a detector can key on incidental features of its test traffic.
+- **The fair beacon comparison** is the 3-run row: the same recorded packets, inside the periodic rule's range. The runs reuse the fixed jitter seed, so they repeat the §3 jitter test (same CVs) with packets recorded. Both detectors caught 3/3, for different reasons: our rule on timing, Suricata on simulator artifacts.
+- **Not compared yet:**
+  - Suricata on the Friday and Monday PCAPs.
+  - A beacon with TLS and a normal User-Agent.
 
-## 6. Caveats
+## 6. Privacy and failure checks
+
+Run on 2026-11-16 in the testbed. The engine keeps only header fields of each packet, opens no network connections, and writes files only when `--record-dir` is given. These checks test those claims.
+
+| Check | Method | Result |
+|---|---|---|
+| Packet contents are not stored | Engine run with flow recording on (the most it ever writes). The host sent 3 HTTP requests to the VM with a unique string in the URL, a header, and the body. All engine output (stdout, `engine_events.jsonl`, `flows.jsonl`) was searched for the string. | **0 hits.** The engine recorded 6 flows to the VM's port 443 (each request plus the FIN tail that CICFlowMeter's rules split off), so it saw the traffic. The VM's request log had the string 3 times (control). |
+| No outbound connections | TCP connections and UDP endpoints owned by the engine processes, checked while it was capturing | **TCP 0, UDP 0** |
+| Default run writes no files | File list of the `monitoring` folder before and after a 30 s run without `--record-dir` | **0 changed files** |
+| Wrong interface name | `--iface` set to a name that does not exist | Engine exits with an error that lists the available interfaces. The console view shows NOT PROTECTED. |
+
+Not tested: losing the capture interface while the engine runs (e.g., the adapter is disabled). The engine reports a `capture.error` event when the capture thread fails, but whether Npcap fails in that case, or keeps running with no packets, has not been checked.
+
+## 7. Caveats
 
 - The scan test in §3 ② is a preliminary run: the Windows firewall filtered every port, and only 3 runs were done per scan type.
 - §3 ③ ran one run per jitter level, on a beacon we had already used in earlier tests.
 - Only 3 of 8 testbed runs have packet recordings, so the Suricata comparison is small.
 - The periodic rule's false alarms are measured on CICIDS2017 (§4) but not yet on a real home PC.
+- Capture loss during a run (§6) is untested.
 
-## 7. Next
+## 8. Next
 
 1. **Normal-use run on a real PC (2 h, VPN off):** false alarms and resource use under everyday activity. Normal-use runs save no packets.
    ```
