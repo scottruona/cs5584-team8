@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "home-net-monitor"
 version = "0.1.0"
-description = "Background network monitoring service for Home Net Scan"
+description = "Home PC network monitoring engine: port-scan, periodic-connection and Bot detection"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -30,6 +30,9 @@ dev = [
 
 testbed = [
     "psutil>=5.9",
+]
+figures = [
+    "matplotlib>=3.9",
 ]
 
 [project.scripts]
