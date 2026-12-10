@@ -3,9 +3,9 @@
 Setup, result reproduction and the Qt app are in the top-level `README.md`. This page
 describes the engine for developers.
 
-This is the ML-based monitoring engine for Home-Net-Scan.
-It monitors network packets from PC and prevent threats.
-It might be executed on background, and create output event status as a JSON file.
+This is the monitoring engine for Home-Net-Scan. It watches the PC's network packets in
+the background, raises alerts on port scans and bot-like traffic (it does not block
+anything), and writes its status and alerts as JSON events.
 
 ## Environment
 
@@ -86,14 +86,14 @@ python -m pip install -e ".[ml]"
 python -m work.train_bot --name bot_rf_check   # the default name overwrites the included model
 ```
 
-## ML baseline
+## P2 model (comparison only)
 
-The CICIDS2017 training experiment is in `src/work/`. It trains a small binary
-model with the same features produced by `BasicFeatureExtractor`.
+`model_artifacts/cicids2017_home_pc_decision_tree.joblib` is the earlier P2 model: a
+Decision Tree on 4 features (packets, bytes, bytes per packet, destination port) trained on
+CICIDS2017 Bot and PortScan vs. benign rows. The engine never alerts on it; it is only
+scored next to our detectors. `python -m work.audit_p2` shows why its high test score did
+not hold up. To retrain it:
 
 ```powershell
-python -m pip install -e ".[ml]"
-train-home-pc-baseline
+python -m work.baseline --model-out ..\reports\p2_check.joblib   # the default path overwrites the included model
 ```
-
-See `src/work/README.md` for the selected scenarios, exclusions, and limits.
