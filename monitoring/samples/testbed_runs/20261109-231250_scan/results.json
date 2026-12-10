@@ -1,0 +1,70 @@
+{
+  "experiment_id": "20261109-231250_scan",
+  "warnings": [],
+  "clock_offset_seconds": 0.0267181396484375,
+  "engine": {
+    "events": 13,
+    "alerts": 1,
+    "flows_processed": 120,
+    "packets_seen": 127,
+    "observed_seconds": 45.04808497428894
+  },
+  "scenarios": {
+    "scan_syn": {
+      "runs": 1,
+      "valid_runs": 1,
+      "detected": 1,
+      "latencies": [
+        1.6964266300201416
+      ]
+    },
+    "scan_connect": {
+      "runs": 1,
+      "valid_runs": 1,
+      "detected": 0,
+      "latencies": []
+    }
+  },
+  "unmatched_alerts": 0,
+  "unmatched_alerts_per_hour": 0.0,
+  "runs": [
+    {
+      "run_id": "syn_01",
+      "scenario": "scan_syn",
+      "kind": "port_scan",
+      "valid": true,
+      "invalid_reason": null,
+      "detected": true,
+      "latency_seconds": 1.6964266300201416,
+      "flow_stats": {
+        "flows": 60,
+        "one_packet_flows": 60,
+        "model_scored": 0,
+        "model_suspicious": 0,
+        "model_max_score": null
+      }
+    },
+    {
+      "run_id": "connect_01",
+      "scenario": "scan_connect",
+      "kind": "port_scan",
+      "valid": true,
+      "invalid_reason": null,
+      "detected": false,
+      "latency_seconds": null,
+      "flow_stats": {
+        "flows": 60,
+        "one_packet_flows": 53,
+        "model_scored": 0,
+        "model_suspicious": 0,
+        "model_max_score": null
+      }
+    }
+  ],
+  "resources": {
+    "samples": 8,
+    "cpu_avg_percent": 0.0046875,
+    "cpu_max_percent": 0.0375,
+    "rss_max_mb": 92.147712
+  }
+}

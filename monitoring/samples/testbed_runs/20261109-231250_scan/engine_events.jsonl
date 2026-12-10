@@ -1,0 +1,13 @@
+{"epoch": 1794283982.3452022, "type": "service.started", "payload": {"interval_seconds": 5.0}}
+{"epoch": 1794283987.3493195, "type": "monitoring.heartbeat", "payload": {"capture_status": "ok", "packets_seen": 0, "packets_dropped": 0, "flows_processed": 0, "active_flows": 0, "threats_detected": 0}}
+{"epoch": 1794283992.3533585, "type": "monitoring.heartbeat", "payload": {"capture_status": "ok", "packets_seen": 0, "packets_dropped": 0, "flows_processed": 0, "active_flows": 0, "threats_detected": 0}}
+{"epoch": 1794283997.3577511, "type": "monitoring.heartbeat", "payload": {"capture_status": "ok", "packets_seen": 0, "packets_dropped": 0, "flows_processed": 0, "active_flows": 0, "threats_detected": 0}}
+{"epoch": 1794284002.3623364, "type": "monitoring.heartbeat", "payload": {"capture_status": "ok", "packets_seen": 20, "packets_dropped": 0, "flows_processed": 0, "active_flows": 20, "threats_detected": 0}}
+{"epoch": 1794284002.8632782, "type": "threat.detected", "payload": {"kind": "port_scan", "source_ip": "192.168.56.20", "destination_ip": "192.168.56.1", "summary": "192.168.56.20 tried 20 different ports on 192.168.56.1 within 30 seconds", "evidence": {"distinct_ports": 20, "window_seconds": 30.0, "port_threshold": 20, "sample_ports": [21, 23, 25, 53, 80, 110, 111, 113, 135, 199], "first_probe_time": 1794284001.225128, "detected_time": 1794284002.437242}}}
+{"epoch": 1794284007.3670676, "type": "monitoring.heartbeat", "payload": {"capture_status": "ok", "packets_seen": 40, "packets_dropped": 0, "flows_processed": 0, "active_flows": 60, "threats_detected": 1}}
+{"epoch": 1794284012.3727782, "type": "monitoring.heartbeat", "payload": {"capture_status": "ok", "packets_seen": 67, "packets_dropped": 0, "flows_processed": 0, "active_flows": 120, "threats_detected": 0}}
+{"epoch": 1794284017.3775551, "type": "monitoring.heartbeat", "payload": {"capture_status": "ok", "packets_seen": 0, "packets_dropped": 0, "flows_processed": 0, "active_flows": 120, "threats_detected": 0}}
+{"epoch": 1794284022.3811183, "type": "monitoring.heartbeat", "payload": {"capture_status": "ok", "packets_seen": 0, "packets_dropped": 0, "flows_processed": 0, "active_flows": 120, "threats_detected": 0}}
+{"epoch": 1794284027.3931904, "type": "capture.error", "payload": {"message": "capture stopped unexpectedly"}}
+{"epoch": 1794284027.3932574, "type": "monitoring.heartbeat", "payload": {"capture_status": "error", "packets_seen": 0, "packets_dropped": 0, "flows_processed": 120, "active_flows": 0, "threats_detected": 0}}
+{"epoch": 1794284027.3932872, "type": "service.stopped", "payload": {}}

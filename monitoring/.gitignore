@@ -9,6 +9,8 @@ dist/
 runtime/
 *.pcap
 *.pcapng
+# Small testbed recordings (host-only lab traffic) kept as sample inputs.
+!samples/testbed_runs/*/capture.pcapng
 
 # Local CICIDS2017 source data and generated evaluation reports.
 datasets/*

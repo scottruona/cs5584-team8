@@ -1,0 +1,32 @@
+{
+  "experiment_id": "20261111-182457_beacon",
+  "scenario": "beacon",
+  "note": "shape check after CICFlowMeter flow rules (5 check-ins)",
+  "created_at": "2026-11-11T23:24:57.102942+00:00",
+  "python": "3.14.3",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "git": {
+    "commit": "eb003a9",
+    "branch": "main",
+    "uncommitted_changes": true
+  },
+  "command": [
+    "testbed/host/run_experiment.py",
+    "--note",
+    "shape check after CICFlowMeter flow rules (5 check-ins)",
+    "--iface",
+    "\uc774\ub354\ub137 2",
+    "beacon",
+    "--repeat",
+    "1",
+    "--ports",
+    "443",
+    "--count",
+    "5",
+    "--pcap-iface",
+    "9"
+  ],
+  "clock_offset_seconds": -0.00011396408081054688,
+  "clock_round_trip_seconds": 0.01392221450805664,
+  "engine_command": null
+}
