@@ -4,6 +4,8 @@ work.score_replay gives the raw counts (alerts by kind and label, delays, distin
 services). This script adds the analysis built on them:
 
 - Monday periodic-rule false alarms per host-hour, external destinations, top ports.
+- False alarm causes (Monday, and Friday's benign traffic): internal FTP, file
+  sharing and directory services vs external web and mail, by destination port.
 - The CV-limit table: false alarms and ARES hosts caught at stricter limits
   (written as CSV; the Diagnostic 2 figure shows the same numbers).
 - ARES: interval CV and check-in period of its periodic alerts, and the time span in
@@ -32,8 +34,16 @@ import pandas as pd
 
 # CICIDS2017 Friday, from the dataset description: ARES C2 server and the attacker.
 C2 = "205.174.165.73"
+BOT_VICTIMS = ("192.168.10.5", "192.168.10.8", "192.168.10.9", "192.168.10.14", "192.168.10.15")
 ATTACKER = "172.16.0.1"
 SCAN_TARGET = "192.168.10.50"
+# False-alarm causes by destination port. Internal = private destination address.
+INTERNAL_CAUSES = {
+    "FTP": {21},
+    "Windows file sharing (SMB, NetBIOS)": {139, 445},
+    "Directory service (LDAP, Global Catalog, Kerberos, RPC)": {88, 135, 389, 3268},
+}
+EXTERNAL_CAUSES = {"Web (HTTP, HTTPS)": {80, 443}, "Mail (SMTPS)": {465, 587}}
 # The dataset's local clock (ADT, UTC-3); its documented attack times match this.
 LOCAL = dt.timezone(dt.timedelta(hours=-3))
 CV_LIMITS = (0.001, 0.01, 0.05, 0.2)  # 0.2 is the engine default
@@ -74,6 +84,38 @@ def monday_false_alarms(run: Path) -> dict[str, Any]:
         "alerts_by_port": dict(Counter(a["destination_port"] for a in periodic).most_common(10)),
         "scan_alerts": sum(a["kind"] == "port_scan" for a in _alerts(run)),
     }
+
+
+def _is_attack(alert: dict[str, Any]) -> bool:
+    """Friday attack pairs from the dataset description; matches work.score_replay's labels."""
+    pair = {alert["source_ip"], alert["destination_ip"]}
+    return C2 in pair or pair == {ATTACKER, SCAN_TARGET}
+
+
+def false_alarm_causes(alerts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Group false alarms by where they went (internal / external) and by service."""
+    rows: dict[str, dict[str, Any]] = {}
+    for alert in alerts:
+        port = alert.get("destination_port")
+        external = not ipaddress.ip_address(alert["destination_ip"]).is_private
+        causes = EXTERNAL_CAUSES if external else INTERNAL_CAUSES
+        cause = next((name for name, ports in causes.items() if port in ports), "Other")
+        key = f"{'External' if external else 'Internal'}: {cause}"
+        row = rows.setdefault(key, {"cause": key, "alerts": 0, "services": set(), "ports": Counter()})
+        row["alerts"] += 1
+        row["services"].add((alert["source_ip"], alert["destination_ip"], port))
+        row["ports"][port] += 1
+    total = len(alerts)
+    return [
+        {
+            "cause": row["cause"],
+            "alerts": row["alerts"],
+            "share": round(row["alerts"] / total, 4),
+            "services": len(row["services"]),
+            "ports": dict(row["ports"].most_common()),
+        }
+        for row in sorted(rows.values(), key=lambda r: -r["alerts"])
+    ]
 
 
 def cv_limit_table(monday: Path, friday: Path) -> list[dict[str, Any]]:
@@ -180,8 +222,13 @@ def main() -> None:
     # flows.csv (80 MB for Friday) is not in the committed samples; without it the
     # scan-burst check is skipped and everything else still runs.
     has_flows = (friday / "flows.csv").exists()
+    friday_false = [a for a in _alerts(friday) if not _is_attack(a)]
     result = {
         "monday": monday_false_alarms(monday),
+        "false_alarm_causes": {
+            "monday": false_alarm_causes(_alerts(monday)),
+            "friday_benign": false_alarm_causes(friday_false),
+        },
         "cv_limits": cv_limit_table(monday, friday),
         "ares": ares(friday),
         "scan_bursts": scan_bursts(friday) if has_flows else None,
@@ -198,6 +245,12 @@ def main() -> None:
           f"{m['per_host_hour']:.1f} per host-hour, {m['services']} services; "
           f"external destinations {m['external_destination_alerts']}; scan alerts {m['scan_alerts']}")
     print(f"  by port: {m['alerts_by_port']}")
+    for day, rows in result["false_alarm_causes"].items():
+        total = sum(row["alerts"] for row in rows)
+        print(f"False alarm causes, {day} ({total} alerts, all detectors):")
+        for row in rows:
+            print(f"  {row['cause']:<66} {row['alerts']:4d} ({row['share'] * 100:4.1f}%), "
+                  f"{row['services']:3d} services, ports {row['ports']}")
     print("CV limit | Monday false alarms (per host-hour) | services | ARES hosts caught")
     for row in result["cv_limits"]:
         print(f"  {row['cv_limit']:<6} | {row['monday_false_alarms']:4d} ({row['per_host_hour']}) | "

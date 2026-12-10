@@ -47,8 +47,10 @@ The beacon payloads are our own simulator's HTTP check-ins.
 | Suricata per run | `python -m work.suricata_summary ../samples/testbed_runs/<id> ... --eve-root ../samples/suricata` |
 | Message-size map | `python -m work.size_sweep ../samples/testbed_runs/20261111-182457_beacon/flows.jsonl` |
 | Replay a recorded scan through the engine | `python -m work.replay_pcap ../samples/testbed_runs/20261111-235513_scan/capture.pcapng --out <dir>` |
-| Replay analysis and CV-limit table | `python -m work.analyze_replay --reports ../samples/reports` |
-| Diagnostic 2 figure | `python work/figures/periodic_tradeoff.py ../samples periodic_tradeoff.png` |
+| Replay analysis, false-alarm causes, CV-limit table | `python -m work.analyze_replay --reports ../samples/reports` |
+| Detection rate, FNR, precision table | `python -m work.detection_table --runs ../samples/testbed_runs --reports ../samples/reports` |
+| Diagnostic 2 figure (add `--report` for the report size) | `python work/figures/periodic_tradeoff.py ../samples periodic_tradeoff.png` |
 
-`score_experiment.py` and `work.analyze_replay` write their results into the folder
-they read.
+`score_experiment.py`, `work.analyze_replay` and `work.detection_table` write their
+results into the folder they read. Without the replays' `flows.csv`,
+`work.detection_table` leaves out the per-burst scan row.

@@ -1,6 +1,8 @@
 """Diagnostic 2 figure: periodic-rule false alarms vs. CV limit, and which bots are caught.
 
-Usage (from monitoring/): python src/work/figures/periodic_tradeoff.py . OUT.png
+Usage (from monitoring/):
+    python src/work/figures/periodic_tradeoff.py . OUT.png            # slide version
+    python src/work/figures/periodic_tradeoff.py . OUT.png --report   # report version
 
 Inputs:
 - reports/replay_monday/alerts.jsonl and reports/replay_friday/alerts.jsonl, written by
@@ -8,9 +10,9 @@ Inputs:
 - The jittered-beacon CVs in JITTER below (copied by hand, see the comment there).
 """
 
+import argparse
 import collections
 import json
-import sys
 from pathlib import Path
 
 import matplotlib
@@ -18,7 +20,12 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-ROOT, OUT = Path(sys.argv[1]), Path(sys.argv[2])
+parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+parser.add_argument("root", type=Path, help="folder that holds reports/replay_<day>/")
+parser.add_argument("out", type=Path)
+parser.add_argument("--report", action="store_true", help="report version: no title, smaller canvas")
+args = parser.parse_args()
+ROOT, OUT = args.root, args.out
 # CICIDS2017 Friday: ARES C2 server and the external attacker, from the dataset description
 # (https://www.unb.ca/cic/datasets/ids-2017.html).
 C2, ATT = "205.174.165.73", "172.16.0.1"
@@ -42,8 +49,8 @@ def load(day):
 mon, _ = load("monday")
 _, bots = load("friday")
 # Hardcoded: evidence.interval_cv of the periodic_beacon alert in
-# testbed/runs/20261112-004733_beacon/engine_events.jsonl (jitter 0.3) and
-# testbed/runs/20261112-005121_beacon/engine_events.jsonl (jitter 0.6).
+# 20261112-004733_beacon/engine_events.jsonl (jitter 0.3) and
+# 20261112-005121_beacon/engine_events.jsonl (jitter 0.6).
 # The packet-recorded reruns (20261116-224009 / -224412, same seed) give 0.1247 / 0.1933.
 JITTER = {"±30%": 0.1246, "±60%": 0.1932}
 # CV limits to compare; 0.2 is the engine default (PeriodicConnectionDetector max_cv in
@@ -66,8 +73,12 @@ plt.rcParams.update(
         "ytick.color": INK2,
     }
 )
-fig, ax = plt.subplots(figsize=(11, 6.2), dpi=200)
-fig.subplots_adjust(left=0.25, right=0.98, top=0.86, bottom=0.30)
+if args.report:
+    fig, ax = plt.subplots(figsize=(7.5, 4.6), dpi=300)
+    fig.subplots_adjust(left=0.33, right=0.98, top=0.95, bottom=0.40)
+else:
+    fig, ax = plt.subplots(figsize=(11, 6.2), dpi=200)
+    fig.subplots_adjust(left=0.25, right=0.98, top=0.86, bottom=0.30)
 fig.patch.set_facecolor(SURF)
 ax.set_facecolor(SURF)
 x = range(len(TH))
@@ -81,6 +92,8 @@ ax.set_xlabel("Allowed variation in check-in timing", fontsize=13, labelpad=8)
 ax.set_ylim(0, 850)
 ax.set_yticks([0, 200, 400, 600, 800])
 ax.set_ylabel("False alarms\n(one benign day)", fontsize=13)
+if args.report:
+    ax.yaxis.labelpad = 12  # keep the label clear of the tick numbers
 ax.grid(True, axis="y", color=GRID, linewidth=0.8, zorder=0)
 ax.set_axisbelow(True)
 for side in ("top", "right", "left"):
@@ -97,7 +110,7 @@ rows = [
 ]
 xt = ax.get_xaxis_transform()
 for r, (name, got) in enumerate(rows):
-    y = -0.30 - r * 0.13
+    y = (-0.41 - r * 0.15) if args.report else (-0.30 - r * 0.13)
     ax.text(-0.03, y, name, transform=ax.transAxes, ha="right", va="center",
             fontsize=13, color=INK)
     for i, ok in enumerate(got):
@@ -105,6 +118,7 @@ for r, (name, got) in enumerate(rows):
                 va="center", fontsize=13.5, fontweight="bold",
                 color=GOOD if ok else BAD, clip_on=False)
 
-fig.text(0.02, 0.965, "Stricter rule: fewer false alarms, but bots with random delay escape",
-         fontsize=18, fontweight="bold", va="top")
+if not args.report:
+    fig.text(0.02, 0.965, "Stricter rule: fewer false alarms, but bots with random delay escape",
+             fontsize=18, fontweight="bold", va="top")
 fig.savefig(OUT, facecolor=SURF)
