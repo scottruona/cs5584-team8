@@ -215,4 +215,9 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except FileNotFoundError as error:
+        raise SystemExit(
+            f"Missing input: {error.filename or error}. Use the sample data: --runs ../samples/testbed_runs --reports ../samples/reports"
+        ) from None

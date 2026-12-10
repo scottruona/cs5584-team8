@@ -334,4 +334,9 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except FileNotFoundError as error:
+        raise SystemExit(
+            f"Missing input: {error.filename or error}. Put the CICIDS2017 CSV files in monitoring/datasets/ (see README, Full reproduction)."
+        ) from None

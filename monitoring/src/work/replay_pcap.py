@@ -358,4 +358,9 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except FileNotFoundError as error:
+        raise SystemExit(
+            f"Missing input: {error.filename or error}. Download the CICIDS2017 PCAP files first (see README, Full reproduction)."
+        ) from None

@@ -110,4 +110,9 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except FileNotFoundError as error:
+        raise SystemExit(
+            f"Missing input: {error.filename or error}. Run work.replay_pcap first, and give the TrafficLabelling CSV paths."
+        ) from None

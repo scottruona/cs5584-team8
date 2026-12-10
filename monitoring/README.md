@@ -1,5 +1,8 @@
 # Home Net Monitor
 
+Setup, result reproduction and the Qt app are in the top-level `README.md`. This page
+describes the engine for developers.
+
 This is the ML-based monitoring engine for Home-Net-Scan.
 It monitors network packets from PC and prevent threats.
 It might be executed on background, and create output event status as a JSON file.
@@ -27,7 +30,7 @@ home-net-monitor --once                 # one cycle, then exit (no capture witho
 ```
 
 Without `--iface` nothing is captured. The command-line program writes one JSON event
-per line for an Electron main process. Use `Ctrl+C` or send a stop signal to stop it.
+per line. Use `Ctrl+C` or send a stop signal to stop it.
 
 ## Embedding in the Qt application
 
@@ -43,7 +46,7 @@ Detectors (all run in parallel; any one can raise an alert):
 | Alert kind | Detector | Needs |
 |---|---|---|
 | `port_scan` | Rule: 20+ ports of one host within 30 s | — |
-| `botnet_beacon` | Bot RF model on finished flows | `model_artifacts/bot_rf_v1.joblib` (see below) |
+| `botnet_beacon` | Bot RF model on finished flows | `model_artifacts/bot_rf_v1.joblib` (included) |
 | `periodic_beacon` | Rule: regular repeated connections to one service | — |
 
 If the Bot model file is missing, the engine turns Bot detection off and keeps the rules running.
@@ -73,17 +76,14 @@ python -m home_net_monitor --iface "Wi-Fi"
 
 - `testbed/`: Controlled attack experiments (VM scanner, beacon); see `testbed/README.md`.
 
-Electron should start the command-line program from its main process, not its Renderer.
-The Qt app can instead embed the Python service as described above.
-
 ## Bot model
 
-Model files are not in git. Put the CICIDS2017 MachineLearningCSV files in `datasets/`
-(uses `Monday-WorkingHours` and `Friday-WorkingHours-Morning`), then:
+The trained model is included. To retrain, put the CICIDS2017 MachineLearningCSV files in
+`datasets/` (uses `Monday-WorkingHours` and `Friday-WorkingHours-Morning`), then:
 
 ```powershell
 python -m pip install -e ".[ml]"
-python -m work.train_bot        # writes model_artifacts/bot_rf_v1.joblib
+python -m work.train_bot --name bot_rf_check   # the default name overwrites the included model
 ```
 
 ## ML baseline
