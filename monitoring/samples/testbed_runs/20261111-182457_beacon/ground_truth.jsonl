@@ -1,0 +1,1 @@
+{"run_id": "beacon_443_01", "scenario": "beacon_443", "expected_kind": "botnet_beacon", "source_ip": "192.168.56.1", "destination_ip": "192.168.56.20", "destination_port": 443, "clock": "host", "start_epoch": 1794439528.8164685, "end_epoch": 1794439568.8948853, "exit_code": 0, "interval_seconds": 10.0, "checkins_sent": 5, "checkins_succeeded": 5}

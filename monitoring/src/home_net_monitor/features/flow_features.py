@@ -1,9 +1,8 @@
-"""Flow features shared by model training (CICIDS2017 CSV) and the live engine.
+"""The 10 flow features of the Bot model, computed the same way for training and live use.
 
-Both sides must call compute_features so that a model sees the same numbers in
-training and in real time. Destination port and TCP flags are deliberately not
-used: the port let the P2 model memorize "8080 means Bot", and the CSV flag
-columns are unreliable.
+Training (CICIDS2017 CSV rows) and the live engine both call compute_features, so
+the model sees the same numbers in both. Not used on purpose: the destination port
+(the P2 model memorized "port 8080 = Bot") and TCP flag counts (unreliable in the CSV).
 """
 
 from __future__ import annotations
@@ -13,9 +12,8 @@ from collections.abc import Mapping
 from home_net_monitor.domain import NetworkFlow
 from home_net_monitor.features.extractor import FeatureVector
 
-# CICFlowMeter counted Ethernet padding as payload (6 bytes for a 20-byte TCP
-# header, 2 bytes for 24). A direction averaging this little per packet is
-# treated as carrying no payload, on both sides.
+# CICFlowMeter counted Ethernet padding as payload (up to 6 bytes per packet).
+# A direction averaging this little is treated as empty, in training and live.
 TINY_PAYLOAD_BYTES = 6.0
 MICROSECONDS_PER_SECOND = 1_000_000.0
 
@@ -97,7 +95,7 @@ def features_from_csv_row(row: Mapping[str, float]) -> FeatureVector:
 
 
 class FlowFeatureExtractor:
-    """FeatureExtractor for the engine that uses the shared definition."""
+    """Feature extractor the engine uses for the Bot model."""
 
     def extract(self, flow: NetworkFlow) -> FeatureVector:
         return features_from_flow(flow)

@@ -1,3 +1,5 @@
+"""Live capture from a network adapter with Scapy and Npcap."""
+
 from __future__ import annotations
 
 import contextlib
@@ -20,12 +22,14 @@ def _interface_exists(name: str) -> bool:
 
 
 class LivePacketSource:
-    """Capture packets with Scapy (Npcap on Windows) in a background thread.
+    """Capture packets in a background thread and keep only their header fields.
 
-    Only header fields are kept. If the service falls behind, packets beyond
-    max_queue are dropped and counted instead of using unbounded memory.
+    The capture filter is "ip", so only IPv4 is seen. If processing falls behind,
+    packets beyond max_queue are dropped and counted (heartbeat packets_dropped).
+    Losses inside Npcap itself are not visible here.
     """
 
+    # 200,000 packets is about 30 s at the highest rate measured on a home PC (7,400/s).
     def __init__(self, iface: str, max_queue: int = 200_000) -> None:
         if not _interface_exists(iface):
             names = ", ".join(f'"{name}"' for name, _, _ in list_interfaces())

@@ -9,6 +9,8 @@ dist/
 runtime/
 *.pcap
 *.pcapng
+# Small testbed recordings (host-only lab traffic) kept as sample inputs.
+!samples/testbed_runs/*/capture.pcapng
 
 # Local CICIDS2017 source data and generated evaluation reports.
 datasets/*
@@ -16,9 +18,12 @@ datasets/*
 reports/*
 !reports/.gitkeep
 
-# Trained model binaries are produced/downloaded separately.
+# Trained models: only the two the engine loads are kept (small); retrain with
+# work.train_bot / work.baseline.
 model_artifacts/*
 !model_artifacts/.gitkeep
+!model_artifacts/bot_rf_v1.joblib
+!model_artifacts/cicids2017_home_pc_decision_tree.joblib
 
 # Testbed VM state and local experiment records.
 testbed/.vagrant/

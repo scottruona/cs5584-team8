@@ -1,3 +1,5 @@
+"""Command-line entry point: python -m home_net_monitor --iface "Wi-Fi"."""
+
 from __future__ import annotations
 
 import argparse
@@ -12,7 +14,7 @@ def parse_args() -> argparse.Namespace:
         "--interval",
         type=float,
         default=5.0,
-        help="Seconds between monitoring cycles (default: 5)",
+        help="Seconds between heartbeat events (default: 5)",
     )
     parser.add_argument(
         "--once",

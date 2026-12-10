@@ -1,0 +1,17 @@
+{"epoch": 1794439513.7994552, "type": "service.started", "payload": {"interval_seconds": 5.0, "bot_detection": "enabled (bot_rf_v1)"}}
+{"epoch": 1794439518.8045125, "type": "monitoring.heartbeat", "payload": {"capture_status": "ok", "packets_seen": 0, "packets_dropped": 0, "flows_processed": 0, "active_flows": 0, "threats_detected": 0}}
+{"epoch": 1794439523.809198, "type": "monitoring.heartbeat", "payload": {"capture_status": "ok", "packets_seen": 0, "packets_dropped": 0, "flows_processed": 0, "active_flows": 0, "threats_detected": 0}}
+{"epoch": 1794439528.813529, "type": "monitoring.heartbeat", "payload": {"capture_status": "ok", "packets_seen": 0, "packets_dropped": 0, "flows_processed": 0, "active_flows": 0, "threats_detected": 0}}
+{"epoch": 1794439533.8315969, "type": "monitoring.heartbeat", "payload": {"capture_status": "ok", "packets_seen": 10, "packets_dropped": 0, "flows_processed": 2, "active_flows": 1, "threats_detected": 0}}
+{"epoch": 1794439538.8353572, "type": "monitoring.heartbeat", "payload": {"capture_status": "ok", "packets_seen": 3, "packets_dropped": 0, "flows_processed": 0, "active_flows": 2, "threats_detected": 0}}
+{"epoch": 1794439543.8430567, "type": "monitoring.heartbeat", "payload": {"capture_status": "ok", "packets_seen": 7, "packets_dropped": 0, "flows_processed": 2, "active_flows": 2, "threats_detected": 0}}
+{"epoch": 1794439548.8472521, "type": "monitoring.heartbeat", "payload": {"capture_status": "ok", "packets_seen": 3, "packets_dropped": 0, "flows_processed": 0, "active_flows": 3, "threats_detected": 0}}
+{"epoch": 1794439553.8554544, "type": "monitoring.heartbeat", "payload": {"capture_status": "ok", "packets_seen": 7, "packets_dropped": 0, "flows_processed": 2, "active_flows": 3, "threats_detected": 0}}
+{"epoch": 1794439558.8593042, "type": "monitoring.heartbeat", "payload": {"capture_status": "ok", "packets_seen": 0, "packets_dropped": 0, "flows_processed": 0, "active_flows": 3, "threats_detected": 0}}
+{"epoch": 1794439563.8674402, "type": "monitoring.heartbeat", "payload": {"capture_status": "ok", "packets_seen": 10, "packets_dropped": 0, "flows_processed": 2, "active_flows": 4, "threats_detected": 0}}
+{"epoch": 1794439568.871908, "type": "monitoring.heartbeat", "payload": {"capture_status": "ok", "packets_seen": 0, "packets_dropped": 0, "flows_processed": 0, "active_flows": 4, "threats_detected": 0}}
+{"epoch": 1794439573.8796818, "type": "monitoring.heartbeat", "payload": {"capture_status": "ok", "packets_seen": 10, "packets_dropped": 0, "flows_processed": 2, "active_flows": 5, "threats_detected": 0}}
+{"epoch": 1794439578.8836687, "type": "monitoring.heartbeat", "payload": {"capture_status": "ok", "packets_seen": 0, "packets_dropped": 0, "flows_processed": 0, "active_flows": 5, "threats_detected": 0}}
+{"epoch": 1794439583.8873324, "type": "monitoring.heartbeat", "payload": {"capture_status": "ok", "packets_seen": 0, "packets_dropped": 0, "flows_processed": 0, "active_flows": 5, "threats_detected": 0}}
+{"epoch": 1794439584.388581, "type": "monitoring.heartbeat", "payload": {"capture_status": "stopped", "packets_seen": 0, "packets_dropped": 0, "flows_processed": 5, "active_flows": 0, "threats_detected": 0}}
+{"epoch": 1794439584.3886077, "type": "service.stopped", "payload": {}}

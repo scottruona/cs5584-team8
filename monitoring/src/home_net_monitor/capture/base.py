@@ -1,3 +1,5 @@
+"""Interface every packet source implements, plus an empty source for running without capture."""
+
 from __future__ import annotations
 
 from typing import Protocol

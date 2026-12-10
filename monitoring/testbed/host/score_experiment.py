@@ -1,7 +1,8 @@
-"""Compare an experiment's ground truth with the engine's recorded events.
+"""Score a testbed experiment: did the expected alert arrive in each run's time window?
 
-Writes results.json and results.md into the experiment directory. Runs that cannot be
-judged are reported as invalid rather than counted as missed detections.
+Compares ground_truth.jsonl (what was done, when) with engine_events.jsonl and writes
+results.json and results.md. Runs that cannot be judged (generator failed, engine not
+running for the whole run, no flows seen) are marked invalid, not counted as misses.
 """
 
 from __future__ import annotations
@@ -11,10 +12,13 @@ import json
 from pathlib import Path
 from typing import Any
 
+# Time allowed after a run ends for its alert to arrive. Beacon alerts can come late:
+# the Bot model only sees a flow after it ends (up to the 120 s flow timeout).
 GRACE_SECONDS = {"port_scan": 10.0, "botnet_beacon": 120.0, "periodic_beacon": 120.0}
 # Flows are attributed to a run by their start time, with this much slack (seconds).
 FLOW_SLACK_SECONDS = 1.0
 DEFAULT_GRACE_SECONDS = 10.0
+# A run counts as observed if the engine's events cover it, give or take this much.
 COVERAGE_TOLERANCE_SECONDS = 10.0
 
 
@@ -338,7 +342,7 @@ def write_results(experiment_dir: Path) -> dict[str, Any]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("experiment_dir", type=Path)
+    parser.add_argument("experiment_dir", type=Path, help="run folder, testbed/runs/<id>")
     args = parser.parse_args()
     print(to_markdown(write_results(args.experiment_dir)))
 

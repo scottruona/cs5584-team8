@@ -1,0 +1,176 @@
+{
+  "experiment_id": "20261111-235513_scan",
+  "warnings": [],
+  "clock_offset_seconds": 0.4981193542480469,
+  "engine": {
+    "events": 148,
+    "alerts": 6,
+    "flows_processed": 2400,
+    "packets_seen": 2420,
+    "observed_seconds": 695.5971553325653
+  },
+  "scenarios": {
+    "scan_syn": {
+      "runs": 3,
+      "valid_runs": 3,
+      "detected": 3,
+      "latencies": [
+        1.364241123199463,
+        1.6522929668426514,
+        1.5665009021759033
+      ]
+    },
+    "scan_connect": {
+      "runs": 3,
+      "valid_runs": 3,
+      "detected": 3,
+      "latencies": [
+        1.9895951747894287,
+        2.0736987590789795,
+        2.1282613277435303
+      ]
+    }
+  },
+  "unmatched_alerts": 0,
+  "unmatched_alerts_per_hour": 0.0,
+  "runs": [
+    {
+      "run_id": "syn_01",
+      "scenario": "scan_syn",
+      "kind": "port_scan",
+      "valid": true,
+      "invalid_reason": null,
+      "detected": true,
+      "latency_seconds": 1.364241123199463,
+      "flow_stats": {
+        "flows": 400,
+        "one_packet_flows": 400,
+        "model_scored": 0,
+        "model_suspicious": 0,
+        "model_max_score": null,
+        "p2_flows": 400,
+        "p2_threat_flows": 34,
+        "p2_first_verdict_seconds": 120.50646424293518,
+        "end_reasons": {
+          "timeout": 400
+        }
+      }
+    },
+    {
+      "run_id": "syn_02",
+      "scenario": "scan_syn",
+      "kind": "port_scan",
+      "valid": true,
+      "invalid_reason": null,
+      "detected": true,
+      "latency_seconds": 1.6522929668426514,
+      "flow_stats": {
+        "flows": 400,
+        "one_packet_flows": 400,
+        "model_scored": 0,
+        "model_suspicious": 0,
+        "model_max_score": null,
+        "p2_flows": 400,
+        "p2_threat_flows": 34,
+        "p2_first_verdict_seconds": 120.3277678489685,
+        "end_reasons": {
+          "timeout": 400
+        }
+      }
+    },
+    {
+      "run_id": "syn_03",
+      "scenario": "scan_syn",
+      "kind": "port_scan",
+      "valid": true,
+      "invalid_reason": null,
+      "detected": true,
+      "latency_seconds": 1.5665009021759033,
+      "flow_stats": {
+        "flows": 400,
+        "one_packet_flows": 400,
+        "model_scored": 0,
+        "model_suspicious": 0,
+        "model_max_score": null,
+        "p2_flows": 400,
+        "p2_threat_flows": 34,
+        "p2_first_verdict_seconds": 120.29990553855896,
+        "end_reasons": {
+          "timeout": 400
+        }
+      }
+    },
+    {
+      "run_id": "connect_01",
+      "scenario": "scan_connect",
+      "kind": "port_scan",
+      "valid": true,
+      "invalid_reason": null,
+      "detected": true,
+      "latency_seconds": 1.9895951747894287,
+      "flow_stats": {
+        "flows": 400,
+        "one_packet_flows": 393,
+        "model_scored": 7,
+        "model_suspicious": 0,
+        "model_max_score": 0.0,
+        "p2_flows": 400,
+        "p2_threat_flows": 34,
+        "p2_first_verdict_seconds": 122.24051427841187,
+        "end_reasons": {
+          "timeout": 400
+        }
+      }
+    },
+    {
+      "run_id": "connect_02",
+      "scenario": "scan_connect",
+      "kind": "port_scan",
+      "valid": true,
+      "invalid_reason": null,
+      "detected": true,
+      "latency_seconds": 2.0736987590789795,
+      "flow_stats": {
+        "flows": 400,
+        "one_packet_flows": 392,
+        "model_scored": 8,
+        "model_suspicious": 0,
+        "model_max_score": 0.0,
+        "p2_flows": 400,
+        "p2_threat_flows": 34,
+        "p2_first_verdict_seconds": 119.82056760787964,
+        "end_reasons": {
+          "timeout": 400
+        }
+      }
+    },
+    {
+      "run_id": "connect_03",
+      "scenario": "scan_connect",
+      "kind": "port_scan",
+      "valid": true,
+      "invalid_reason": null,
+      "detected": true,
+      "latency_seconds": 2.1282613277435303,
+      "flow_stats": {
+        "flows": 400,
+        "one_packet_flows": 395,
+        "model_scored": 5,
+        "model_suspicious": 0,
+        "model_max_score": 0.0,
+        "p2_flows": 400,
+        "p2_threat_flows": 34,
+        "p2_first_verdict_seconds": 121.84887480735779,
+        "end_reasons": {
+          "timeout": 400
+        }
+      }
+    }
+  ],
+  "resources": {
+    "samples": 138,
+    "cpu_avg_percent": 0.010552536231884058,
+    "cpu_max_percent": 0.11875,
+    "rss_max_mb": 232.996864
+  }
+}

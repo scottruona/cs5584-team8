@@ -1,0 +1,134 @@
+{
+  "experiment_id": "20261209-212152_normal",
+  "activity": "93 min: web browsing and 4K YouTube at the same time, plus a full 5.9 GB file download",
+  "minutes": 93.3,
+  "logical_cpus": 16,
+  "capture_status": {
+    "ok": 1119,
+    "stopped": 1
+  },
+  "capture_errors": 0,
+  "heartbeat_gap_max_seconds": 5.33,
+  "zero_packet_gaps": [],
+  "packets_seen": 6179205,
+  "packets_dropped_by_engine_queue": 0,
+  "packets_per_second": {
+    "mean": 1104,
+    "max_5s": 7403
+  },
+  "flows_processed": 5307,
+  "active_flows_max": 219,
+  "cpu_percent_of_machine": {
+    "mean": 1.12,
+    "p95": 5.75,
+    "max": 6.28
+  },
+  "cpu_cores_max": 1.0,
+  "rss_mb": {
+    "start": 224,
+    "max": 298,
+    "end": 296
+  },
+  "alerts": 13,
+  "alerts_per_hour": 8.36,
+  "alerts_by_kind": {
+    "periodic_beacon": 13
+  },
+  "alerts_by_target": {
+    "external-1:443": 12,
+    "external-2:443": 1
+  },
+  "distinct_alert_targets": 2,
+  "timeline_10min": [
+    {
+      "from_minute": 0,
+      "packets_per_second": 2182,
+      "flows": 766,
+      "alerts": 0,
+      "cpu_mean": 2.94,
+      "cpu_max": 6.28,
+      "rss_max_mb": 294
+    },
+    {
+      "from_minute": 10,
+      "packets_per_second": 1122,
+      "flows": 580,
+      "alerts": 0,
+      "cpu_mean": 1.13,
+      "cpu_max": 5.43,
+      "rss_max_mb": 295
+    },
+    {
+      "from_minute": 20,
+      "packets_per_second": 1543,
+      "flows": 588,
+      "alerts": 1,
+      "cpu_mean": 1.39,
+      "cpu_max": 6.0,
+      "rss_max_mb": 296
+    },
+    {
+      "from_minute": 30,
+      "packets_per_second": 1772,
+      "flows": 480,
+      "alerts": 2,
+      "cpu_mean": 1.6,
+      "cpu_max": 5.92,
+      "rss_max_mb": 297
+    },
+    {
+      "from_minute": 40,
+      "packets_per_second": 1799,
+      "flows": 461,
+      "alerts": 1,
+      "cpu_mean": 1.62,
+      "cpu_max": 5.94,
+      "rss_max_mb": 298
+    },
+    {
+      "from_minute": 50,
+      "packets_per_second": 1048,
+      "flows": 538,
+      "alerts": 2,
+      "cpu_mean": 0.97,
+      "cpu_max": 6.02,
+      "rss_max_mb": 296
+    },
+    {
+      "from_minute": 60,
+      "packets_per_second": 239,
+      "flows": 493,
+      "alerts": 2,
+      "cpu_mean": 0.24,
+      "cpu_max": 1.09,
+      "rss_max_mb": 295
+    },
+    {
+      "from_minute": 70,
+      "packets_per_second": 250,
+      "flows": 603,
+      "alerts": 3,
+      "cpu_mean": 0.26,
+      "cpu_max": 1.4,
+      "rss_max_mb": 296
+    },
+    {
+      "from_minute": 80,
+      "packets_per_second": 259,
+      "flows": 578,
+      "alerts": 2,
+      "cpu_mean": 0.26,
+      "cpu_max": 1.32,
+      "rss_max_mb": 296
+    },
+    {
+      "from_minute": 90,
+      "packets_per_second": 85,
+      "flows": 220,
+      "alerts": 0,
+      "cpu_mean": 0.26,
+      "cpu_max": 1.59,
+      "rss_max_mb": 296
+    }
+  ]
+}

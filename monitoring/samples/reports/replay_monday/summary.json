@@ -1,0 +1,24 @@
+{
+  "file": "Monday-WorkingHours.pcap",
+  "bot_detection": "enabled (bot_rf_v1)",
+  "frames": 11709971,
+  "non_ipv4_frames": 83479,
+  "out_of_order_packets": 3230,
+  "first_packet": 1499082958.5983078,
+  "last_packet": 1499112094.472889,
+  "flows": 582764,
+  "flow_end_reasons": {
+    "fin": 216388,
+    "timeout": 364516,
+    "shutdown": 1860
+  },
+  "flow_labels": {
+    "benign": 526363,
+    "too_short": 53161,
+    "bot_suspect": 3240
+  },
+  "alerts": {
+    "periodic_beacon": 745
+  },
+  "seconds": 155.7
+}

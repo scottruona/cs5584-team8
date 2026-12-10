@@ -1,3 +1,5 @@
+"""Tests that training (CSV) and the live engine compute the same features."""
+
 from __future__ import annotations
 
 import math

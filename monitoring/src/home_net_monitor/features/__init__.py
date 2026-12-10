@@ -1,2 +1,1 @@
-"""Feature extraction for detection models."""
-
+"""Flow features for the models."""

@@ -1,0 +1,30 @@
+{
+  "experiment_id": "20261109-231250_scan",
+  "scenario": "scan",
+  "note": "smoke test after live capture",
+  "created_at": "2026-11-10T04:12:50.635432+00:00",
+  "python": "3.14.3",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "git": {
+    "commit": "c2c7ec9",
+    "branch": "main",
+    "uncommitted_changes": true
+  },
+  "command": [
+    "testbed\\host\\run_experiment.py",
+    "--note",
+    "smoke test after live capture",
+    "--iface",
+    "\uc774\ub354\ub137 2",
+    "scan",
+    "--repeat",
+    "1",
+    "--pause",
+    "5",
+    "--top-ports",
+    "30"
+  ],
+  "clock_offset_seconds": 0.0267181396484375,
+  "clock_round_trip_seconds": 0.005118846893310547,
+  "engine_command": null
+}

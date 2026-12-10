@@ -1,3 +1,5 @@
+"""Turns a captured packet into the few header fields the engine uses."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass

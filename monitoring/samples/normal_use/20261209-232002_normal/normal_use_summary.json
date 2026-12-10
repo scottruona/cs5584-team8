@@ -1,0 +1,59 @@
+{
+  "experiment_id": "20261209-232002_normal",
+  "activity": "adapter-loss test: Wi-Fi turned off at about 2 min and back on at 3 min; adapter disabled at about 5 min and re-enabled at 6 min",
+  "minutes": 8.6,
+  "logical_cpus": 16,
+  "capture_status": {
+    "ok": 102,
+    "stopped": 1
+  },
+  "capture_errors": 0,
+  "heartbeat_gap_max_seconds": 5.07,
+  "zero_packet_gaps": [
+    {
+      "from_minute": 2.26,
+      "seconds": 49.7,
+      "capture_status": "ok"
+    },
+    {
+      "from_minute": 5.17,
+      "seconds": 74.9,
+      "capture_status": "ok"
+    }
+  ],
+  "packets_seen": 14488,
+  "packets_dropped_by_engine_queue": 0,
+  "packets_per_second": {
+    "mean": 28,
+    "max_5s": 547
+  },
+  "flows_processed": 734,
+  "active_flows_max": 195,
+  "cpu_percent_of_machine": {
+    "mean": 0.09,
+    "p95": 0.23,
+    "max": 0.86
+  },
+  "cpu_cores_max": 0.14,
+  "rss_mb": {
+    "start": 225,
+    "max": 274,
+    "end": 262
+  },
+  "alerts": 0,
+  "alerts_per_hour": 0.0,
+  "alerts_by_kind": {},
+  "alerts_by_target": {},
+  "distinct_alert_targets": 0,
+  "timeline_10min": [
+    {
+      "from_minute": 0,
+      "packets_per_second": 24,
+      "flows": 734,
+      "alerts": 0,
+      "cpu_mean": 0.09,
+      "cpu_max": 0.86,
+      "rss_max_mb": 274
+    }
+  ]
+}

@@ -1,8 +1,11 @@
 # Home Net Monitor
 
-This is the ML-based monitoring engine for Home-Net-Scan.
-It monitors network packets from PC and prevent threats.
-It might be executed on background, and create output event status as a JSON file.
+Setup, result reproduction and the Qt app are in the top-level `README.md`. This page
+describes the engine for developers.
+
+This is the monitoring engine for Home-Net-Scan. It watches the PC's network packets in
+the background, raises alerts on port scans and bot-like traffic (it does not block
+anything), and writes its status and alerts as JSON events.
 
 ## Environment
 
@@ -27,7 +30,7 @@ home-net-monitor --once                 # one cycle, then exit (no capture witho
 ```
 
 Without `--iface` nothing is captured. The command-line program writes one JSON event
-per line for an Electron main process. Use `Ctrl+C` or send a stop signal to stop it.
+per line. Use `Ctrl+C` or send a stop signal to stop it.
 
 ## Embedding in the Qt application
 
@@ -43,7 +46,7 @@ Detectors (all run in parallel; any one can raise an alert):
 | Alert kind | Detector | Needs |
 |---|---|---|
 | `port_scan` | Rule: 20+ ports of one host within 30 s | — |
-| `botnet_beacon` | Bot RF model on finished flows | `model_artifacts/bot_rf_v1.joblib` (see below) |
+| `botnet_beacon` | Bot RF model on finished flows | `model_artifacts/bot_rf_v1.joblib` (included) |
 | `periodic_beacon` | Rule: regular repeated connections to one service | — |
 
 If the Bot model file is missing, the engine turns Bot detection off and keeps the rules running.
@@ -73,29 +76,24 @@ python -m home_net_monitor --iface "Wi-Fi"
 
 - `testbed/`: Controlled attack experiments (VM scanner, beacon); see `testbed/README.md`.
 
-Electron should start the command-line program from its main process, not its Renderer.
-The Qt app can instead embed the Python service as described above.
-
 ## Bot model
 
-Model files are not in git. Put the CICIDS2017 MachineLearningCSV files in `datasets/`
-(uses `Monday-WorkingHours` and `Friday-WorkingHours-Morning`), then:
+The trained model is included. To retrain, put the CICIDS2017 MachineLearningCSV files in
+`datasets/` (uses `Monday-WorkingHours` and `Friday-WorkingHours-Morning`), then:
 
 ```powershell
 python -m pip install -e ".[ml]"
-python -m work.train_bot        # writes model_artifacts/bot_rf_v1.joblib
+python -m work.train_bot --name bot_rf_check   # the default name overwrites the included model
 ```
 
-Results and findings so far: `docs/ENGINE_STATUS.md`.
+## P2 model (comparison only)
 
-## ML baseline
-
-The CICIDS2017 training experiment is in `src/work/`. It trains a small binary
-model with the same features produced by `BasicFeatureExtractor`.
+`model_artifacts/cicids2017_home_pc_decision_tree.joblib` is the earlier P2 model: a
+Decision Tree on 4 features (packets, bytes, bytes per packet, destination port) trained on
+CICIDS2017 Bot and PortScan vs. benign rows. The engine never alerts on it; it is only
+scored next to our detectors. `python -m work.audit_p2` shows why its high test score did
+not hold up. To retrain it:
 
 ```powershell
-python -m pip install -e ".[ml]"
-train-home-pc-baseline
+python -m work.baseline --model-out ..\reports\p2_check.joblib   # the default path overwrites the included model
 ```
-
-See `src/work/README.md` for the selected scenarios, exclusions, and limits.

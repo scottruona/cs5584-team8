@@ -1,9 +1,7 @@
-"""Harmless C2 stand-in that runs inside the VM.
+"""Harmless C2 stand-in inside the VM: answers check-ins with a short text and logs them.
 
-It answers GET and POST requests with a short text and logs each request. /time returns
-the VM clock so the Windows host can measure the clock offset. ?size=N makes the reply
-N filler bytes, for size experiments. A POST body is read and discarded. It executes
-nothing it receives.
+Executes nothing it receives (POST bodies are discarded). ?size=N returns N filler bytes
+for size experiments; /time returns the VM clock so the host can correct clock offset.
 """
 
 from __future__ import annotations
@@ -70,9 +68,11 @@ class Handler(BaseHTTPRequestHandler):
 def main() -> None:
     global _log_path
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--ports", type=int, nargs="+", default=[8080])
-    parser.add_argument("--duration", type=float, required=True, help="Seconds until auto-exit")
-    parser.add_argument("--log", type=Path, default=None, help="JSONL request log")
+    parser.add_argument("--ports", type=int, nargs="+", default=[8080], help="ports to listen on")
+    parser.add_argument("--duration", type=float, required=True,
+                        help="seconds until it exits by itself")
+    parser.add_argument("--log", type=Path, default=None,
+                        help="file to log each request to (JSON lines)")
     args = parser.parse_args()
 
     if args.log:

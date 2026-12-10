@@ -1,3 +1,10 @@
+"""P2 model training: benign vs. Bot/PortScan classifier on CICIDS2017 with 4 simple features.
+
+Kept to reproduce the P2 numbers and as the starting point of the audit (work.audit_p2).
+It uses a random 80/20 row split, which the audit shows is over-optimistic; the engine
+uses the Bot model from work.train_bot instead.
+"""
+
 from __future__ import annotations
 
 import argparse
@@ -52,33 +59,19 @@ SELECTED_FILES = (
     "Monday-WorkingHours.pcap_ISCX.csv",
     "Friday-WorkingHours-Morning.pcap_ISCX.csv",
     "Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv",
-    # Disabled for the home-PC Bot/PortScan baseline. Keep these available for
-    # a broader network IDS experiment.
-    # "Wednesday-workingHours.pcap_ISCX.csv",
-    # "Thursday-WorkingHours-Afternoon-Infilteration.pcap_ISCX.csv",
-    # "Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv",
 )
+# Only Bot and PortScan are used: the two threats a single home PC can see from its own
+# traffic. DoS, DDoS and infiltration days were left out of scope.
 
 SCENARIO_FAMILIES = {
     "BENIGN": "benign",
     "Bot": "botnet",
     "PortScan": "port_scan",
-    # Disabled scenarios:
-    # "DDoS": "ddos",
-    # "DoS Hulk": "dos",
-    # "DoS GoldenEye": "dos",
-    # "DoS slowloris": "dos",
-    # "DoS Slowhttptest": "dos",
-    # "Infiltration": "infiltration",
 }
 
 SCENARIO_RATIONALE = {
     "Bot": "A compromised PC may communicate with botnet infrastructure.",
     "PortScan": "A PC may receive scans or scan other devices after infection.",
-    # Disabled scenario rationale:
-    # "DDoS": "Traffic bursts provide a basic high-volume anomaly scenario.",
-    # "DoS": "Fast and slow DoS flows provide abnormal connection patterns.",
-    # "Infiltration": "This is closest to activity from a compromised internal PC.",
 }
 
 
@@ -113,7 +106,8 @@ def parse_args() -> argparse.Namespace:
         default="decision_tree",
         help="Classifier to train (default: decision_tree).",
     )
-    parser.add_argument("--dataset-dir", type=Path, default=root / "datasets")
+    parser.add_argument("--dataset-dir", type=Path, default=root / "datasets",
+                        help="folder with the CICIDS2017 per-day CSVs (Monday, Friday)")
     parser.add_argument(
         "--model-out",
         type=Path,
@@ -130,15 +124,22 @@ def parse_args() -> argparse.Namespace:
         "--max-per-scenario",
         type=int,
         default=200_000,
-        help="Maximum rows kept for each original CICIDS2017 label.",
+        help="Maximum rows kept per CICIDS2017 label, so BENIGN does not swamp the attacks.",
     )
-    parser.add_argument("--max-iterations", type=int, default=150)
-    parser.add_argument("--n-estimators", type=int, default=200)
-    parser.add_argument("--max-depth", type=int, default=None)
-    parser.add_argument("--min-samples-leaf", type=int, default=1)
-    parser.add_argument("--test-size", type=float, default=0.2)
-    parser.add_argument("--random-state", type=int, default=42)
-    parser.add_argument("--chunk-size", type=int, default=100_000)
+    parser.add_argument("--max-iterations", type=int, default=150,
+                        help="boosting rounds (hist_gradient_boosting only)")
+    parser.add_argument("--n-estimators", type=int, default=200,
+                        help="number of trees (random_forest only)")
+    parser.add_argument("--max-depth", type=int, default=None,
+                        help="tree depth limit (default: none)")
+    parser.add_argument("--min-samples-leaf", type=int, default=1,
+                        help="minimum rows per tree leaf")
+    parser.add_argument("--test-size", type=float, default=0.2,
+                        help="share of rows held out for testing (random split)")
+    parser.add_argument("--random-state", type=int, default=42,
+                        help="seed for sampling, split and model")
+    parser.add_argument("--chunk-size", type=int, default=100_000,
+                        help="CSV rows read at a time, to bound memory")
     return parser.parse_args()
 
 
@@ -192,7 +193,11 @@ def load_selected_dataset(
     chunk_size: int,
     random_state: int,
 ) -> tuple[pd.DataFrame, dict[str, Any]]:
-    """Load selected labels with bounded, deterministic priority sampling."""
+    """Load the Bot, PortScan and BENIGN rows, keeping at most max_per_scenario per label.
+
+    Each row gets a random priority and the lowest ones are kept, so the sample is the
+    same for a given seed even though the CSVs are read in chunks.
+    """
     rng = np.random.default_rng(random_state)
     samples: dict[str, pd.DataFrame] = {}
     observed_counts: Counter[str] = Counter()
@@ -279,7 +284,7 @@ def _per_scenario_metrics(
 
 
 def build_classifier(config: TrainingConfig) -> Any:
-    """Create the selected model without changing the data pipeline."""
+    """Create the chosen classifier; class weights offset the small number of Bot rows."""
     if config.algorithm == "hist_gradient_boosting":
         return HistGradientBoostingClassifier(
             learning_rate=0.08,
@@ -386,8 +391,6 @@ def train_and_evaluate(
         "limitations": [
             "CICIDS2017 is a controlled 2017 testbed, not current home-PC traffic.",
             "The random row split can share capture-session patterns across both sets.",
-            # Disabled with the Infiltration scenario:
-            # "Infiltration has too few rows for a reliable scenario score.",
             "Bot has far fewer rows than BENIGN and PortScan.",
             "Destination port can become a dataset-specific shortcut.",
             "Only four deployable flow features are used.",
@@ -473,4 +476,9 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except FileNotFoundError as error:
+        raise SystemExit(
+            f"Missing input: {error.filename or error}. Put the CICIDS2017 CSV files in monitoring/datasets/ (see README, Full reproduction)."
+        ) from None

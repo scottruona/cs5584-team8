@@ -1,3 +1,5 @@
+"""Tests for packet parsing, flow building, the port-scan rule, and capture status."""
+
 from __future__ import annotations
 
 import io

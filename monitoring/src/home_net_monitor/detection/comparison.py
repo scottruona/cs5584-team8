@@ -1,9 +1,7 @@
-"""Record what the P2 baseline model would have said about each flow.
+"""Runs the old P2 model next to the engine for comparison only.
 
-The P2 model (work.baseline, four features including destination_port) was the
-original plan for live detection. It is kept only for comparison: its verdict is
-written next to each recorded flow and never raises an alert, so experiments can
-show how it behaves on real traffic beside the rules that replaced it.
+Its verdict is written next to each recorded flow and never raises an alert.
+It was replaced because it relied on the destination port (see work.audit_p2).
 """
 
 from __future__ import annotations

@@ -1,3 +1,5 @@
+"""Groups packets into two-way flows (connections) for the Bot model."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -69,19 +71,15 @@ class _FlowState:
 
 
 class FlowTable:
-    """Group packets into bidirectional flows with the rules of the CICFlowMeter
-    version that produced CICIDS2017 (FlowGenerator.addPacket, commit eaa853d,
-    the oldest version in github.com/ahlashkari/CICFlowMeter):
+    """Split packets into flows exactly as CICFlowMeter did for CICIDS2017.
 
-    - A FIN packet on an open flow is added and ends that flow at once; the other
-      side's FIN is not awaited.
-    - Packets after that start a new flow. The rest of the TCP teardown (the
-      other side's FIN and the last ACK) becomes a separate short "appendix" flow.
+    The Bot model was trained on CICIDS2017 flows, so live flows must be cut the
+    same way or their features will not match (rules from CICFlowMeter
+    FlowGenerator.addPacket, commit eaa853d):
+    - The first FIN ends the flow; the rest of the teardown becomes a short new flow.
     - RST does not end a flow.
-    - A flow ends active_timeout seconds after its first packet.
-
-    CICFlowMeter does not write flows with a single packet; the monitoring service
-    keeps such flows away from the model.
+    - A flow ends active_timeout (120 s) after its first packet.
+    max_flows caps memory; the oldest open flow is ended first.
     """
 
     def __init__(self, active_timeout: float = 120.0, max_flows: int = 100_000) -> None:
@@ -115,9 +113,7 @@ class FlowTable:
         return finished
 
     def expire(self, now: float) -> list[NetworkFlow]:
-        """End flows older than active_timeout. CICFlowMeter ends them when the next
-        packet arrives or the capture ends; with no further packets the result is
-        the same flow."""
+        """End flows older than active_timeout, even if no further packet arrives."""
         finished = []
         for key, state in list(self._flows.items()):
             if now - state.first.timestamp > self._active_timeout:
