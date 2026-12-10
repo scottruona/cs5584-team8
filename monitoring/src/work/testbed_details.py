@@ -1,15 +1,12 @@
-"""Per-run details from testbed recordings that score_experiment.py does not print.
+"""Extra per-run details from testbed recordings, beyond what score_experiment.py prints.
 
-For each run folder (testbed/runs/<id>):
-- periodic_beacon alerts with their interval CV (used for the jittered beacons in the
-  Diagnostic 2 figure),
-- Bot model verdicts on the main beacon flows only, per run: a check-in that the
-  engine splits at the first FIN leaves a short tail flow, which is excluded here
-  (main flow = the flow that carries the server's reply, bwd_bytes > 0),
-- for runs recorded with --compare-model, the destination ports of the flows the P2
-  model flagged.
+For each run folder:
+- interval CV of each periodic_beacon alert (used in the Diagnostic 2 figure);
+- Bot model verdicts on the main beacon flows only. Main flow = the one carrying the
+  server's reply (bwd_bytes > 0); the short tail flow left by the first-FIN split is skipped;
+- for runs recorded with --compare-model, the ports of the flows the P2 model flagged.
 
-Run from monitoring/src: python -m work.testbed_details ../testbed/runs/<id> [...]
+Usage (from monitoring/src): python -m work.testbed_details ../testbed/runs/<id> [...]
 """
 
 from __future__ import annotations
@@ -78,7 +75,7 @@ def details(run_dir: Path) -> dict[str, Any]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("runs", type=Path, nargs="+")
+    parser.add_argument("runs", type=Path, nargs="+", help="testbed run folders (testbed/runs/<id>)")
     parser.add_argument("--out", type=Path, help="write all results as JSON")
     args = parser.parse_args()
     everything = {}

@@ -1,7 +1,9 @@
-"""Run one complete testbed experiment from the Windows host.
+"""Run one testbed experiment end to end from the Windows host.
 
-Creates testbed/runs/<id>/, records the environment, starts the engine and optional packet
-capture, drives the VM or the beacon, stops everything, and scores the result.
+Creates testbed/runs/<id>/, records the setup, starts the engine (and optionally a packet
+capture), runs the scenario (nmap scans from the VM, beacons to the VM, or normal PC
+use), stops everything, and scores the result with score_experiment.py.
+Saved paths are relative to monitoring/, so run folders hold no personal paths.
 """
 
 from __future__ import annotations
@@ -35,7 +37,17 @@ P2_MODEL = MONITORING_ROOT / "model_artifacts" / "cicids2017_home_pc_decision_tr
 NEW_GROUP = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
 
 
+def rel(path: object) -> str:
+    """A path as saved in run records: relative to monitoring/ when it is inside it."""
+    try:
+        return Path(path).resolve().relative_to(MONITORING_ROOT).as_posix()
+    except ValueError:
+        return str(path)
+
+
 class Experiment:
+    """One run folder: metadata.json, experiment.log and the recorded files."""
+
     def __init__(self, scenario: str, note: str) -> None:
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
         self.id = f"{stamp}_{scenario}"
@@ -121,9 +133,10 @@ def start_engine(
         if P2_MODEL.is_file():
             command += ["--compare-model", str(P2_MODEL)]
         else:
-            exp.log(f"P2 model not found at {P2_MODEL}; no comparison is recorded")
+            exp.log(f"P2 model not found at {rel(P2_MODEL)}; no comparison is recorded")
     command += shlex.split(engine_args, posix=False)
-    exp.metadata["engine_command"] = command
+    saved = [rel(arg) if os.sep in arg else arg for arg in command[1:]]
+    exp.metadata["engine_command"] = ["python", *saved]
     exp.save_metadata()
     env = {**os.environ, "PYTHONPATH": str(MONITORING_ROOT / "src")}
     stderr = (exp.dir / "engine_stderr.log").open("w", encoding="utf-8")
@@ -175,6 +188,7 @@ def sample_resources(pid: int, path: Path, stop: threading.Event, exp: Experimen
     except ImportError:
         exp.log("psutil is not installed; CPU and memory are not being recorded")
         return
+    # Every 5 s: engine CPU (share of the whole machine) and memory.
     # A venv python.exe on Windows is a launcher, so the engine itself is a child process.
     tracked: dict[int, psutil.Process] = {}
     try:
@@ -373,28 +387,32 @@ def run_normal(exp: Experiment, args: argparse.Namespace) -> None:
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--note", default="", help="Free text saved with the experiment")
     parser.add_argument(
         "--iface",
         help="Engine capture interface; names from: python -m home_net_monitor --list-ifaces",
     )
     parser.add_argument("--engine-args", default="", help="Other engine options, without spaces")
-    parser.add_argument("--settle", type=float, default=15.0, help="Idle seconds around the attack")
+    parser.add_argument("--settle", type=float, default=15.0,
+                        help="idle seconds before and after the scenario, so the engine is ready")
     commands = parser.add_subparsers(dest="scenario", required=True)
 
     scan = commands.add_parser("scan", help="nmap scans from the VM")
-    scan.add_argument("--repeat", type=int, default=10)
-    scan.add_argument("--pause", type=float, default=70.0)
-    scan.add_argument("--top-ports", type=int, default=200)
-    scan.add_argument("--scans", nargs="+", default=["syn", "connect"])
+    scan.add_argument("--repeat", type=int, default=10, help="scans of each type")
+    scan.add_argument("--pause", type=float, default=70.0,
+                      help="seconds between scans; above the scan rule's 60 s cooldown")
+    scan.add_argument("--top-ports", type=int, default=200, help="nmap --top-ports value")
+    scan.add_argument("--scans", nargs="+", default=["syn", "connect"],
+                      help="scan types to run: syn (-sS) and/or connect (-sT)")
     scan.add_argument("--pcap-iface", help="dumpcap interface number from: dumpcap -D")
 
     beacon = commands.add_parser("beacon", help="Periodic check-ins from this PC to the VM")
-    beacon.add_argument("--repeat", type=int, default=5)
-    beacon.add_argument("--ports", type=int, nargs="+", default=[8080, 443])
-    beacon.add_argument("--interval", type=float, default=10.0)
-    beacon.add_argument("--count", type=int, default=18)
+    beacon.add_argument("--repeat", type=int, default=5, help="runs per port and size")
+    beacon.add_argument("--ports", type=int, nargs="+", default=[8080, 443],
+                        help="VM ports to beacon to (8080 = the CICIDS2017 bot's port)")
+    beacon.add_argument("--interval", type=float, default=10.0, help="seconds between check-ins")
+    beacon.add_argument("--count", type=int, default=18, help="check-ins per run")
     beacon.add_argument(
         "--pause",
         type=float,
@@ -411,7 +429,8 @@ def parse_args() -> argparse.Namespace:
     beacon.add_argument("--pcap-iface", help="dumpcap interface number from: dumpcap -D")
 
     normal = commands.add_parser("normal", help="Ordinary PC use; nothing but alerts is saved")
-    normal.add_argument("--minutes", type=float, default=120.0)
+    normal.add_argument("--minutes", type=float, default=120.0,
+                        help="how long to monitor; Ctrl+C ends early and still scores")
     normal.add_argument("--activity", default="", help="What you are doing, e.g. streaming")
     return parser.parse_args()
 
@@ -419,14 +438,14 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     exp = Experiment(args.scenario, args.note)
-    exp.log(f"results directory: {exp.dir}")
+    exp.log(f"results directory: {rel(exp.dir)}")
     runner = {"scan": run_scan, "beacon": run_beacons, "normal": run_normal}[args.scenario]
     try:
         runner(exp, args)
     finally:
         print()
         print(to_markdown(write_results(exp.dir)))
-        exp.log(f"results written to {exp.dir / 'results.md'}")
+        exp.log(f"results written to {rel(exp.dir / 'results.md')}")
 
 
 if __name__ == "__main__":

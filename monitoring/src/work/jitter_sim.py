@@ -1,15 +1,11 @@
-"""How likely the periodic rule catches a beacon with random jitter, and how soon.
+"""Simulation: how often, and how soon, the periodic rule catches a beacon with random delay.
 
-A beacon waits interval * (1 + U(-j, +j)) between check-ins, the same model as
-testbed/host/beacon_sim.py. Each simulated beacon is fed, one connection at a time,
-to the engine's own PeriodicConnectionDetector with its default settings, and the
-number of check-ins until the first alert is recorded.
+Simulated beacons (wait = interval x (1 + uniform(-j, +j)), as in beacon_sim.py) are fed
+to the engine's own periodic rule. The rule re-checks the last 5 intervals at every
+connection, so large jitter is caught late or by chance rather than never; this explains
+why the live +/-60% beacon was still caught.
 
-The rule tests only the last 5 intervals and slides by one connection each time, so
-a large jitter is not missed for sure; it is caught later and with some probability.
-This explains why the testbed beacon with +/-60% jitter was still caught.
-
-Run from monitoring/src: python -m work.jitter_sim
+Usage (from monitoring/src): python -m work.jitter_sim
 """
 
 from __future__ import annotations
@@ -34,12 +30,15 @@ def checkins_until_alert(jitter: float, interval: float, max_checkins: int, rng:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--trials", type=int, default=20_000)
-    parser.add_argument("--interval", type=float, default=10.0)
-    parser.add_argument("--jitter", type=float, nargs="+", default=[0.3, 0.6, 0.9])
+    parser.add_argument("--trials", type=int, default=20_000,
+                        help="simulated beacons per jitter value (default: 20000)")
+    parser.add_argument("--interval", type=float, default=10.0,
+                        help="beacon period in seconds (default: 10, as in the testbed)")
+    parser.add_argument("--jitter", type=float, nargs="+", default=[0.3, 0.6, 0.9],
+                        help="random delay as a fraction of the period, e.g. 0.3 = +/-30%%")
     parser.add_argument("--checkins", type=int, nargs="+", default=[6, 18],
                         help="report the share caught within this many check-ins")
-    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--seed", type=int, default=0, help="random seed, for repeatable output")
     args = parser.parse_args()
 
     rng = random.Random(args.seed)

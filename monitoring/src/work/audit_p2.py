@@ -1,27 +1,17 @@
-"""Audit of the P2 baseline: why its dataset scores did not carry over to a real PC.
+"""Audit of the P2 model: why its high dataset scores did not carry over to a real PC.
 
-The P2 baseline is the Decision Tree from work.baseline (4 features: packet count,
-byte count, bytes per packet, destination port; random 80/20 split). This script
-rebuilds exactly that model and split, then runs four checks:
+Rebuilds the P2 Decision Tree (work.baseline: 4 features, random 80/20 split) and runs
+four checks:
+1. Duplicates: share of test rows identical to a training row. With 4 coarse features,
+   repeated bot check-ins and scan probes look the same, so a random split tests on
+   copies of training rows.
+2. Port shortcut: Bot detection on port 8080 vs. other ports, and after changing 8080 to 443.
+3. Padding: CICFlowMeter recorded empty scan packets as ~6 bytes; the engine sees 0.
+   PortScan rows are scored as recorded and with the bytes set to 0.
+4. Time-block split: retrain without mixing time. Benign: train Monday, test Friday.
+   Bot and PortScan: 5 blocks in capture order, each held out once (same as work.train_bot).
 
-1. Duplicates: share of test rows whose 4 feature values also appear in the training
-   rows. Different flows become identical when summarized by 4 coarse numbers
-   (a bot repeats the same check-in; nmap sends the same probe to each port), so a
-   random split puts near-copies on both sides and the test score measures recall
-   of seen rows rather than generalization.
-2. Port shortcut: Bot detection on test rows to port 8080 versus other ports, and
-   again after changing only the port of the 8080 rows to 443.
-3. Padding: CICFlowMeter counted Ethernet padding as payload, so empty scan packets
-   appear as about 6 bytes. The engine sees the true 0 bytes. The PortScan test rows
-   with at most 6 bytes per packet are scored as recorded and with the bytes set to 0.
-4. Time-block split: the same algorithm retrained without random mixing. Benign
-   rows train on Monday and are tested on Friday; Bot and PortScan rows are cut into
-   5 contiguous blocks in file order (capture time order), and each block is held out
-   once. This is the same protocol as work.train_bot, so the numbers are comparable
-   with the engine's Bot model.
-
-Run from monitoring/src: python -m work.audit_p2
-Output: ../reports/audit_p2.json and a summary on the console.
+Usage (from monitoring/src): python -m work.audit_p2   -> ../reports/audit_p2.json
 """
 
 from __future__ import annotations
@@ -235,9 +225,12 @@ def block_split(dataset_dir: Path, random_state: int) -> dict[str, Any]:
 def main() -> None:
     root = Path(__file__).resolve().parents[2]
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--dataset-dir", type=Path, default=root / "datasets")
-    parser.add_argument("--out", type=Path, default=root / "reports" / "audit_p2.json")
-    parser.add_argument("--random-state", type=int, default=42)
+    parser.add_argument("--dataset-dir", type=Path, default=root / "datasets",
+                        help="folder with the CICIDS2017 per-day CSVs (Monday, Friday)")
+    parser.add_argument("--out", type=Path, default=root / "reports" / "audit_p2.json",
+                        help="where to write the results")
+    parser.add_argument("--random-state", type=int, default=42,
+                        help="seed for sampling and the split (42 = the P2 setting)")
     args = parser.parse_args()
 
     result = random_split_checks(args.dataset_dir, args.random_state)

@@ -1,3 +1,5 @@
+"""Tests for the testbed scorer and the testbed safety guards."""
+
 from __future__ import annotations
 
 import json

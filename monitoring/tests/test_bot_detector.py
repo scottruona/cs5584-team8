@@ -1,3 +1,5 @@
+"""Tests for the Bot model detector and the repeated-flow (beacon) rule."""
+
 from __future__ import annotations
 
 import io

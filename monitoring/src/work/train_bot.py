@@ -1,20 +1,18 @@
-"""Train the Bot flow model used by the live engine.
+"""Train the engine's Bot model (random forest on CICIDS2017 benign vs. Bot flows).
 
-Design (see docs and work notes for the reasoning):
-- Data: CICIDS2017 BENIGN and Bot only. Benign training rows come from Monday;
-  benign validation/test rows and all Bot rows come from Friday morning. Splitting
-  by day and by time block avoids the near-duplicate leakage of a random split.
-- Features: the 10 shared features from home_net_monitor.features.flow_features,
-  so training and the live engine compute identical values. No port, no flags.
-- Bot evaluation: the Bot rows are cut into contiguous blocks in file (time) order;
-  each block is held out once.
-- Threshold: the score above which only the target share (default 0.5%) of
-  validation benign flows fall, rather than a fixed 0.5 probability.
-- Padding sensitivity: the test sets are re-scored after removing the largest
-  possible Ethernet padding (6 bytes per packet), which is what the engine can
-  see in the worst case.
+Choices, each to avoid the P2 model's mistakes (see work.audit_p2):
+- Split by time, not at random: benign training rows from Monday; benign validation and
+  test rows from Friday; Bot rows cut into 5 blocks in capture order, each held out once.
+  A random split put near-copies of the same flow in training and test.
+- 10 shared features (features/flow_features.py), the same code as the live engine.
+  No destination port and no TCP flags.
+- Threshold set so only 0.5% of benign validation flows are flagged, because false
+  alarms matter most to a home user.
+- Test sets are re-scored with the CSV's Ethernet padding removed (up to 6 bytes per
+  packet), the worst case for the live engine, which never sees padding.
 
-Run from the monitoring folder: python -m work.train_bot
+Usage (from monitoring/src): python -m work.train_bot
+  -> model_artifacts/<name>.joblib and reports/<name>.json
 """
 
 from __future__ import annotations
@@ -78,7 +76,7 @@ def load_rows(path: Path, labels: set[str]) -> pd.DataFrame:
 
 
 def remove_max_padding(frame: pd.DataFrame) -> pd.DataFrame:
-    """Worst case for the engine: every packet carried 6 bytes of padding in the CSV."""
+    """Subtract the most padding CICFlowMeter could have added (6 bytes per packet)."""
     result = frame.copy()
     for packets, size in (
         ("Total Fwd Packets", "Total Length of Fwd Packets"),
@@ -230,21 +228,29 @@ def parse_args() -> argparse.Namespace:
     root = Path(__file__).resolve().parents[2]
     defaults = TrainingConfig()
     parser = argparse.ArgumentParser(description="Train the Bot flow model for the engine.")
-    parser.add_argument("--dataset-dir", type=Path, default=root / "datasets")
-    parser.add_argument("--name", default="bot_rf_v1", help="Output file name stem")
-    parser.add_argument("--monday-rows", type=int, default=defaults.monday_rows)
-    parser.add_argument("--validation-rows", type=int, default=defaults.validation_rows)
-    parser.add_argument("--test-rows", type=int, default=defaults.test_rows)
-    parser.add_argument("--folds", type=int, default=defaults.folds)
+    parser.add_argument("--dataset-dir", type=Path, default=root / "datasets",
+                        help="folder with the CICIDS2017 per-day CSVs (Monday, Friday)")
+    parser.add_argument("--name", default="bot_rf_v1",
+                        help="output file name, without extension (default: bot_rf_v1)")
+    parser.add_argument("--monday-rows", type=int, default=defaults.monday_rows,
+                        help="benign Monday rows sampled for training")
+    parser.add_argument("--validation-rows", type=int, default=defaults.validation_rows,
+                        help="benign Friday rows used only to set the threshold")
+    parser.add_argument("--test-rows", type=int, default=defaults.test_rows,
+                        help="benign Friday rows used to measure the false-positive rate")
+    parser.add_argument("--folds", type=int, default=defaults.folds,
+                        help="number of time blocks the Bot rows are cut into")
     parser.add_argument(
-        "--false-positive-target", type=float, default=defaults.false_positive_target
+        "--false-positive-target", type=float, default=defaults.false_positive_target,
+        help="share of benign validation flows allowed above the threshold (0.005 = 0.5%%)",
     )
     parser.add_argument(
         "--drop-byte-features",
         action="store_true",
         help="Train without fwd_bytes, bwd_bytes and bytes_per_packet",
     )
-    parser.add_argument("--random-state", type=int, default=defaults.random_state)
+    parser.add_argument("--random-state", type=int, default=defaults.random_state,
+                        help="seed for sampling and the forest")
     args = parser.parse_args()
     args.model_out = root / "model_artifacts" / f"{args.name}.joblib"
     args.report_out = root / "reports" / f"{args.name}.json"

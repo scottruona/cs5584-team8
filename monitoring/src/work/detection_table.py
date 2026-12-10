@@ -1,29 +1,16 @@
-"""Detection rate, miss rate (FNR) and precision for each detector and test set.
+"""Detection rate, miss rate (FNR) and precision for each detector, live and in replay.
 
-Live testbed runs and CICIDS2017 replays are kept apart: the testbed has one attacker
-on a host-only network, the replays have a full office network.
+Live testbed and replay are kept apart (one attacker on a private network vs. a full
+office network). What counts as one attack:
+- Live: one valid scenario run; detected = the expected alert came in the run's window.
+- Replay: one attacking host from the dataset description (5 bot victims, 1 scanner),
+  plus each scan burst when flows.csv is present.
+Precision is over alerts: "intended" = on the attack the detector targets; "any attack" =
+on any labeled attack. Monday has no attacks, so only its false-alarm rate is shown.
+Left out: smoke-test run 20261109-231250_scan, whose second scan fell inside the scan
+rule's 60 s cooldown by design.
 
-Definitions
-- Live testbed: one attack = one run of a scenario that the scorer judged valid.
-  Detected = the expected alert kind arrived inside the run's window
-  (testbed/host/score_experiment.py). Precision = alerts of that kind matched to a
-  run / all alerts of that kind in the same experiments.
-- Replay: one attack = one attacking host from the dataset description (5 ARES bot
-  victims; 1 port-scan attacker, plus its scan bursts when flows.csv is present).
-  Precision is counted over alerts: "intended" = on the attack the detector is
-  built for; "any attack" = on any labeled attack traffic.
-- Bot model, per flow: share of the Friday Bot flows flagged (recall) and share of
-  flagged flows that are Bot flows (precision).
-- Monday has no attacks, so only the false alarm rate is given.
-
-Live runs not counted: 20261109-231250_scan was a smoke test whose second scan
-started 5 s after the first, inside the scan rule's 60 s cooldown, so it was merged
-into the first alert by design.
-
-Run from monitoring/src after work.score_replay and testbed scoring:
-    python -m work.detection_table
-    python -m work.detection_table --runs ../samples/testbed_runs --reports ../samples/reports
-Output: <reports>/detection_table.csv and a console table.
+Usage (from monitoring/src): python -m work.detection_table  -> <reports>/detection_table.csv
 """
 
 from __future__ import annotations
@@ -50,7 +37,7 @@ JITTER_RUNS = [
 ]
 SHAPE_CHECK_RUNS = ["20261111-175214_beacon", "20261111-182457_beacon"]
 SIZE_SWEEP_RUN = "20261112-002442_beacon"
-# (test, detector, experiment ids)
+# (test name, alert kind, experiment ids) for the live rows
 LIVE_TESTS: list[tuple[str, str, list[str]]] = [
     ("Live: nmap scans, 3 SYN + 3 connect", "port_scan", ["20261111-235513_scan"]),
     ("Live: beacons, jitter 0 / 0.3 / 0.6, two sessions", "periodic_beacon", JITTER_RUNS),
@@ -205,8 +192,10 @@ def _pct(value: float | None) -> str:
 def main() -> None:
     monitoring = Path(__file__).resolve().parents[2]
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--runs", type=Path, default=monitoring / "testbed" / "runs")
-    parser.add_argument("--reports", type=Path, default=monitoring / "reports")
+    parser.add_argument("--runs", type=Path, default=monitoring / "testbed" / "runs",
+                        help="folder of testbed runs (or ../samples/testbed_runs)")
+    parser.add_argument("--reports", type=Path, default=monitoring / "reports",
+                        help="folder with replay_friday/ and replay_monday/")
     args = parser.parse_args()
 
     rows = [live_row(args.runs, *test) for test in LIVE_TESTS] + replay_rows(args.reports)

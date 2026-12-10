@@ -1,25 +1,14 @@
-"""Rule-based beacon detection from connection timing.
+"""Periodic-connection rule: new connections to one service at regular intervals.
 
-A bot checks in with its C2 server on a timer, so its new TCP connections to the
-same service start at nearly regular intervals. No single flow shows this, which
-is why the per-flow Bot model cannot see it; this rule looks across connections.
-
-The thresholds below were fixed before testing against the testbed beacon:
-- min_connections=6 gives 5 intervals, the fewest for a stable spread estimate.
-- max_cv=0.2: with uniform jitter of +/-j around the period, the long-run
-  coefficient of variation is j/sqrt(3), about 0.17 at 30% jitter.
-- mean interval 5 s to 1 h: faster repeats are usually retries or page loads;
-  slower ones would need hours of history.
-
-The window slides, so every new connection is another check of the last five
-intervals. Five intervals give a noisy spread, so larger jitter is caught later
-and only with some probability rather than never (testbed: +/-60% caught after
-94 s). The same effect raises the false-alarm risk.
-
-Known limits: TCP only; a beacon that keeps a single connection open is not
-caught; and ordinary software that polls on a timer (update checks, telemetry)
-looks the same, so false alarms must be measured on normal use before this is
-trusted.
+A bot checks in with its C2 server on a timer. No single flow shows this, so the
+rule looks across connections. Thresholds were set before testing:
+- min_connections=6: 5 intervals, the fewest that give a usable spread (CV).
+- max_cv=0.2 (CV = std / mean of the intervals): a timer with +/-30% random delay
+  has a CV of about 0.17.
+- mean interval 5 s to 1 h: faster repeats are retries or page loads; slower ones
+  would need hours of history.
+Limits: TCP only; ordinary software that polls on a timer looks the same, which is
+the main source of false alarms.
 """
 
 from __future__ import annotations
@@ -43,6 +32,11 @@ class _Connections:
 
 
 class PeriodicConnectionDetector:
+    """Alert when the last min_connections connections to one service are evenly spaced.
+
+    cooldown_seconds stops repeat alerts for the same service; max_keys caps memory.
+    """
+
     def __init__(
         self,
         min_connections: int = 6,

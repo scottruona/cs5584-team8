@@ -1,21 +1,15 @@
-"""Derived numbers from the CICIDS2017 replays (Friday with the ARES bot, Monday benign only).
+"""Analysis of the CICIDS2017 replays (Friday: ARES bot and attacks; Monday: benign only).
 
-work.score_replay gives the raw counts (alerts by kind and label, delays, distinct
-services). This script adds the analysis built on them:
+Builds on work.score_replay's counts:
+- Monday false alarms of the periodic rule per host-hour, and their top ports.
+- False-alarm causes by destination port (internal FTP / file sharing / directory vs.
+  external web / mail), for Monday and Friday's benign traffic.
+- CV-limit table: false alarms and bots caught at stricter limits (cv_limits.csv).
+- ARES check-in timing, and when the Bot model fired.
+- Attacker scan bursts (needs flows.csv) and whether the scan rule alerted on each.
 
-- Monday periodic-rule false alarms per host-hour, external destinations, top ports.
-- False alarm causes (Monday, and Friday's benign traffic): internal FTP, file
-  sharing and directory services vs external web and mail, by destination port.
-- The CV-limit table: false alarms and ARES hosts caught at stricter limits
-  (written as CSV; the Diagnostic 2 figure shows the same numbers).
-- ARES: interval CV and check-in period of its periodic alerts, and the time span in
-  which the Bot model fired.
-- Port scans: attacker scan bursts found in the replayed flows and whether the scan
-  rule alerted in each.
-
-Run from monitoring/src after work.replay_pcap and work.score_replay:
-    python -m work.analyze_replay
-Output: ../reports/replay_analysis.json, ../reports/cv_limits.csv, console summary.
+Usage (from monitoring/src): python -m work.analyze_replay
+  -> ../reports/replay_analysis.json and ../reports/cv_limits.csv
 """
 
 from __future__ import annotations
@@ -37,7 +31,7 @@ C2 = "205.174.165.73"
 BOT_VICTIMS = ("192.168.10.5", "192.168.10.8", "192.168.10.9", "192.168.10.14", "192.168.10.15")
 ATTACKER = "172.16.0.1"
 SCAN_TARGET = "192.168.10.50"
-# False-alarm causes by destination port. Internal = private destination address.
+# False-alarm causes, grouped by destination port. Internal = private destination address.
 INTERNAL_CAUSES = {
     "FTP": {21},
     "Windows file sharing (SMB, NetBIOS)": {139, 445},
@@ -47,7 +41,7 @@ EXTERNAL_CAUSES = {"Web (HTTP, HTTPS)": {80, 443}, "Mail (SMTPS)": {465, 587}}
 # The dataset's local clock (ADT, UTC-3); its documented attack times match this.
 LOCAL = dt.timezone(dt.timedelta(hours=-3))
 CV_LIMITS = (0.001, 0.01, 0.05, 0.2)  # 0.2 is the engine default
-BURST_GAP_SECONDS = 30.0  # attacker flows further apart than this start a new burst
+BURST_GAP_SECONDS = 30.0  # a longer gap between attacker flows starts a new burst
 MIN_BURST_PORTS = 20  # the scan rule's port threshold
 
 
@@ -215,7 +209,8 @@ def scan_bursts(friday: Path) -> list[dict[str, Any]]:
 def main() -> None:
     root = Path(__file__).resolve().parents[2]
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--reports", type=Path, default=root / "reports")
+    parser.add_argument("--reports", type=Path, default=root / "reports",
+                        help="folder holding replay_friday/ and replay_monday/ (default: reports)")
     args = parser.parse_args()
     monday, friday = args.reports / "replay_monday", args.reports / "replay_friday"
 

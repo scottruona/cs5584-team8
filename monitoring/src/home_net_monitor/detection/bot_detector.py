@@ -1,10 +1,9 @@
-"""Bot detection: a per-flow ML score plus a repetition rule.
+"""Bot detection: an ML score per flow plus a repetition rule.
 
-BotModelDetector scores each finished flow with the model trained by
-work.train_bot and marks it suspicious above the stored threshold. One
-suspicious flow is not an alert: BeaconDetector raises botnet_beacon only when
-the same source connects to the same destination service repeatedly with
-suspicious flows, which is how a bot checks in with its C2 server.
+BotModelDetector marks a finished flow suspicious when the model's score is above
+the stored threshold. One suspicious flow is not an alert: BeaconDetector alerts
+only when one source sends several suspicious flows to the same service, the way
+a bot keeps checking in with its C2 server.
 """
 
 from __future__ import annotations
@@ -20,8 +19,7 @@ from home_net_monitor.features.flow_features import FEATURE_NAMES
 
 SUPPORTED_SCHEMA_VERSION = 1
 
-# (source IP, destination IP, destination port): beacons return to one service,
-# while a port scan touches each port once and so never accumulates here.
+# (source IP, destination IP, destination port): a beacon returns to one service.
 BeaconKey = tuple[str, str, int]
 
 
@@ -43,8 +41,7 @@ class BotModelDetector:
 
     @classmethod
     def load(cls, path: Path) -> BotModelDetector:
-        """Load a bundle written by work.train_bot. Only load files you produced:
-        joblib files can run code when loaded."""
+        """Load a model written by work.train_bot (joblib can run code: own files only)."""
         import joblib
 
         return cls(joblib.load(path), name=path.stem)
@@ -75,9 +72,11 @@ class BotModelDetector:
 
 
 class BeaconDetector:
-    """Alert when one source makes min_flows suspicious connections to the same
-    destination service within window_seconds; then stay quiet for that key for
-    cooldown_seconds."""
+    """Alert when one source makes min_flows suspicious flows to one service within
+    window_seconds (default 5 in 5 min), then stay quiet for cooldown_seconds.
+
+    Requiring several flows filters out single benign flows that score high by chance.
+    """
 
     def __init__(
         self,

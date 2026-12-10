@@ -1,21 +1,14 @@
-"""Score Suricata alerts on recorded testbed runs against the same ground truth as the engine.
+"""Score Suricata's alerts on the recorded testbed runs, with the same rules as the engine.
 
-For each run folder (testbed/runs/<id>) this reads ground_truth.jsonl and the
-eve.json that Suricata wrote for that run's capture.pcapng, then reports per
-attack run whether Suricata alerted, how soon (packet time), and which rules fired.
+For each attack run: did Suricata alert, how soon, and which signatures fired. An alert
+counts if it is between the run's attacker and target and inside the run's time window
+(same window as testbed/host/score_experiment.py), so both tools are judged alike.
 
-Matching uses the engine scorer's rules (testbed/host/score_experiment.py): an
-alert counts for a run if it involves the run's attacker and target IPs and falls
-between the run start and its end plus the grace period, before the next run from
-the same source starts.
+Suricata 8.0.8 on Windows writes local time with a wrong UTC offset label (-0600 instead
+of -0500), so the label is ignored and --utc-offset is applied instead.
 
-The Windows build of Suricata 8.0.8 writes local wall-clock time in eve.json but
-labels it with a wrong UTC offset (-0600 in November 2026, when the local offset was
--0500). The label is ignored and the wall-clock time is read with --utc-offset.
-
-Run from monitoring/src:
-    python -m work.suricata_summary ../testbed/runs/<id> [...] --eve-root C:/suri/out/fair
-where <eve-root>/<id>/eve.json is the Suricata output for that run.
+Usage (from monitoring/src):
+    python -m work.suricata_summary ../testbed/runs/<id> [...] --eve-root <folder>
 """
 
 from __future__ import annotations
@@ -89,7 +82,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("runs", type=Path, nargs="+", help="testbed run folders")
     parser.add_argument("--eve-root", type=Path, required=True,
-                        help="folder with one Suricata output folder per run id")
+                        help="folder holding <run id>/eve.json, Suricata's output for each run")
     parser.add_argument("--utc-offset", type=float, default=-5.0,
                         help="real UTC offset of the wall-clock times in eve.json")
     parser.add_argument("--out", type=Path, help="write all results as JSON")

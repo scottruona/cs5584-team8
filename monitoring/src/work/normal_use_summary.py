@@ -1,23 +1,14 @@
-"""Summarize a normal-use run (testbed/host/run_experiment.py normal) for sharing.
+"""Summarize a normal-use run (load, capture health, false alarms) in a shareable form.
 
-Reads metadata.json, engine_events.jsonl and resources.jsonl of one run and writes,
-into the same folder:
-- normal_use_summary.json: duration, packets, flows, capture status, CPU, memory,
-  alerts per hour and per detector, and a 10-minute timeline.
-- alerts_anonymized.jsonl: the alerts with every IP replaced. Addresses of this PC
-  (private, link-local and carrier-grade NAT ranges) become "internal-host[-N]",
-  public addresses become "external-N" in order of first appearance. Ports, timing
-  and the detector's evidence numbers are kept.
-Both files hold no addresses or local paths and can be committed; the raw run
-folder cannot.
+Writes into the run folder:
+- normal_use_summary.json: duration, packets, CPU, memory, capture status, alerts per
+  hour and per detector, and a 10-minute timeline.
+- alerts_anonymized.jsonl: alerts with IPs replaced ("internal-host", "external-N"),
+  so they can be published; the raw run folder holds real addresses and cannot.
+CPU is the share of the whole machine; cpu_cores_max = 1.0 means one core fully busy.
+packets_dropped counts only the engine's own queue, not losses inside Npcap.
 
-CPU is the engine process's share of the whole machine; "cores" divides that by
-one logical CPU (100 / logical CPUs), so 1.0 means one core fully busy.
-packets_dropped counts only packets the engine's own queue rejected; packets lost
-inside Npcap before the engine sees them are not counted.
-
-Run from monitoring/src:
-    python -m work.normal_use_summary ../testbed/runs/<id>_normal
+Usage (from monitoring/src): python -m work.normal_use_summary ../testbed/runs/<id>_normal
 """
 
 from __future__ import annotations
@@ -32,8 +23,9 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
+# Carrier-grade NAT range: some ISPs and Wi-Fi networks give the PC an address here.
 CGNAT = ipaddress.ip_network("100.64.0.0/10")
-BUCKET_SECONDS = 600
+BUCKET_SECONDS = 600  # timeline step: 10 minutes
 
 
 def read_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -58,7 +50,25 @@ class Anonymizer:
         return self._names[address]
 
 
-def summarize(run: Path, logical_cpus: int) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+def zero_packet_gaps(beats: list[dict[str, Any]], start: float) -> list[dict[str, float]]:
+    """Stretches of heartbeats that saw no packets, e.g. while the adapter was off."""
+    gaps, first = [], None
+    for beat in beats:
+        if beat["payload"]["packets_seen"] == 0 and first is None:
+            first = beat
+        elif beat["payload"]["packets_seen"] > 0 and first is not None:
+            gaps.append({
+                "from_minute": round((first["epoch"] - start) / 60, 2),
+                "seconds": round(beat["epoch"] - first["epoch"], 1),
+                "capture_status": first["payload"]["capture_status"],
+            })
+            first = None
+    return gaps
+
+
+def summarize(
+    run: Path, logical_cpus: int, activity: str | None = None
+) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     metadata = json.loads((run / "metadata.json").read_text("utf-8"))
     events = read_jsonl(run / "engine_events.jsonl")
     resources = read_jsonl(run / "resources.jsonl")
@@ -104,13 +114,15 @@ def summarize(run: Path, logical_cpus: int) -> tuple[dict[str, Any], list[dict[s
 
     summary = {
         "experiment_id": metadata["experiment_id"],
-        "activity": metadata["command"][metadata["command"].index("--activity") + 1]
+        "activity": activity if activity is not None
+        else metadata["command"][metadata["command"].index("--activity") + 1]
         if "--activity" in metadata["command"] else "",
         "minutes": round(hours * 60, 1),
         "logical_cpus": logical_cpus,
         "capture_status": dict(Counter(b["payload"]["capture_status"] for b in beats)),
         "capture_errors": sum(e["type"] == "capture.error" for e in events),
         "heartbeat_gap_max_seconds": round(max(gaps), 2) if gaps else None,
+        "zero_packet_gaps": zero_packet_gaps(beats, start),
         "packets_seen": sum(packets),
         "packets_dropped_by_engine_queue": sum(b["payload"]["packets_dropped"] for b in beats),
         "packets_per_second": {
@@ -149,11 +161,13 @@ def summarize(run: Path, logical_cpus: int) -> tuple[dict[str, Any], list[dict[s
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("run", type=Path)
+    parser.add_argument("run", type=Path, help="run folder from run_experiment.py normal")
     parser.add_argument("--logical-cpus", type=int, default=os.cpu_count() or 1,
                         help="logical CPUs of the PC that ran the test (default: this PC)")
+    parser.add_argument("--activity", default=None,
+                        help="what was actually done, if it differs from the run's --activity")
     args = parser.parse_args()
-    summary, alerts = summarize(args.run, args.logical_cpus)
+    summary, alerts = summarize(args.run, args.logical_cpus, args.activity)
     (args.run / "normal_use_summary.json").write_text(json.dumps(summary, indent=2) + "\n", "utf-8")
     with (args.run / "alerts_anonymized.jsonl").open("w", encoding="utf-8") as handle:
         for alert in alerts:

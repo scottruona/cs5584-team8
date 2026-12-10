@@ -1,3 +1,5 @@
+"""Saves events and per-flow verdicts to JSON-lines files for experiments."""
+
 from __future__ import annotations
 
 import json

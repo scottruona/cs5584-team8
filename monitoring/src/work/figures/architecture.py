@@ -4,6 +4,8 @@ Usage (from monitoring/):
     python src/work/figures/architecture.py OUT.png            # slide version (13 in wide)
     python src/work/figures/architecture.py OUT.png --report   # report version, no title
 
+Takes no input files: the numbers in the boxes are engine defaults, and the comment
+above each box names where the value comes from.
 """
 
 import argparse
@@ -15,7 +17,7 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
 
 parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-parser.add_argument("out")
+parser.add_argument("out", help="output PNG file")
 parser.add_argument("--report", action="store_true", help="report version: no title, larger text")
 args = parser.parse_args()
 OUT = args.out

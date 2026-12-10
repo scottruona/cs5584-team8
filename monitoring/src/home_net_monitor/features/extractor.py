@@ -1,3 +1,5 @@
+"""Feature-extractor interface and the 4 features of the old P2 model."""
+
 from __future__ import annotations
 
 from typing import Protocol
@@ -12,7 +14,7 @@ class FeatureExtractor(Protocol):
 
 
 class BasicFeatureExtractor:
-    """Minimal numeric features shared by most flow-based models."""
+    """The P2 model's 4 features (packet count, bytes, bytes per packet, destination port)."""
 
     def extract(self, flow: NetworkFlow) -> FeatureVector:
         return {
@@ -21,4 +23,3 @@ class BasicFeatureExtractor:
             "bytes_per_packet": flow.byte_count / max(flow.packet_count, 1),
             "destination_port": float(flow.destination_port),
         }
-

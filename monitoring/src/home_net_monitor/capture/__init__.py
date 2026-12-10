@@ -1,2 +1,1 @@
-"""Traffic capture adapters."""
-
+"""Packet capture and flow building."""

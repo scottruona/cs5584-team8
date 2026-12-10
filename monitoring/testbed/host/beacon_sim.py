@@ -1,11 +1,8 @@
-"""Harmless periodic check-in generator that runs on the Windows host.
+"""Harmless bot stand-in: sends periodic HTTP check-ins from the host to the VM.
 
-It sends short HTTP requests to the VM and discards the reply, so the PC behaves like
-a bot polling a C2 server. It has no command, file, or data-transfer capability.
-
-For experiments, request_bytes adds that many filler bytes as a POST body,
-response_bytes asks the VM for a filler reply of that size, and jitter varies each wait
-by up to +/- that fraction of the interval. The filler is a repeated letter.
+Behaves like a bot polling its C2 server but carries no commands or data (filler
+letters only), and refuses any address outside the testbed network 192.168.56.0/24.
+Options set the message sizes and a random delay (jitter) for experiments.
 """
 
 from __future__ import annotations
@@ -83,15 +80,19 @@ def append_jsonl(path: Path, record: dict[str, object]) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--experiment-dir", type=Path, required=True)
-    parser.add_argument("--host", default="192.168.56.20")
-    parser.add_argument("--port", type=int, default=8080)
-    parser.add_argument("--interval", type=float, default=10.0)
-    parser.add_argument("--count", type=int, default=18)
-    parser.add_argument("--run-id", default=None)
-    parser.add_argument("--request-bytes", type=int, default=0, help="POST filler size")
-    parser.add_argument("--response-bytes", type=int, default=None, help="Reply filler size")
-    parser.add_argument("--jitter", type=float, default=0.0, help="Wait varies by +/- fraction")
+    parser.add_argument("--experiment-dir", type=Path, required=True,
+                        help="folder where ground_truth.jsonl is appended")
+    parser.add_argument("--host", default="192.168.56.20", help="VM address (testbed network only)")
+    parser.add_argument("--port", type=int, default=8080, help="VM port of the C2 stand-in")
+    parser.add_argument("--interval", type=float, default=10.0, help="seconds between check-ins")
+    parser.add_argument("--count", type=int, default=18, help="number of check-ins")
+    parser.add_argument("--run-id", default=None, help="name of this run in the ground truth")
+    parser.add_argument("--request-bytes", type=int, default=0,
+                        help="filler bytes sent as a POST body (0 = plain GET)")
+    parser.add_argument("--response-bytes", type=int, default=None,
+                        help="filler bytes the VM replies with (default: short text)")
+    parser.add_argument("--jitter", type=float, default=0.0,
+                        help="random delay as a fraction of the interval, e.g. 0.3 = +/-30%%")
     args = parser.parse_args()
     run_id = args.run_id or f"beacon_{args.port}_{int(time.time())}"
     record = run_beacon(

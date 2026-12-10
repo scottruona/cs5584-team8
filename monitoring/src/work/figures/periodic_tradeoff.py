@@ -22,7 +22,7 @@ import matplotlib.pyplot as plt
 
 parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
 parser.add_argument("root", type=Path, help="folder that holds reports/replay_<day>/")
-parser.add_argument("out", type=Path)
+parser.add_argument("out", type=Path, help="output PNG file")
 parser.add_argument("--report", action="store_true", help="report version: no title, smaller canvas")
 args = parser.parse_args()
 ROOT, OUT = args.root, args.out

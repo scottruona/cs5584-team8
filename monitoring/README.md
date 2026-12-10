@@ -86,8 +86,6 @@ python -m pip install -e ".[ml]"
 python -m work.train_bot        # writes model_artifacts/bot_rf_v1.joblib
 ```
 
-Results and findings so far: `docs/ENGINE_STATUS.md`.
-
 ## ML baseline
 
 The CICIDS2017 training experiment is in `src/work/`. It trains a small binary

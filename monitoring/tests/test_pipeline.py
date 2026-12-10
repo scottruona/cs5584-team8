@@ -1,3 +1,5 @@
+"""Tests for the monitoring service loop and its events."""
+
 from __future__ import annotations
 
 import io

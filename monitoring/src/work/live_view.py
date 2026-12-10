@@ -1,23 +1,12 @@
-"""Readable console view of the monitoring engine, for demos and screen recordings.
+"""Readable console view of the engine, for demos and screen recordings.
 
-The engine prints one JSON event per line, which is hard to follow on screen. This
-viewer starts the engine as a child process and shows what it is doing:
+Starts the engine as a child process and turns its JSON events into: a status line
+per heartbeat (PROTECTED / NOT PROTECTED), each finished flow with its Bot score, and
+colored alert boxes (scan and bot = threat, periodic = "needs review").
+Flow lines come from the engine's flow record (headers only), kept in a temporary
+folder that is deleted on exit unless --record-dir is given.
 
-- a status line on every heartbeat (PROTECTED / NOT PROTECTED),
-- each finished flow with the Bot model's score against its threshold,
-- alerts as colored boxes (port scan and botnet beacon as threats, periodic
-  connections as "needs review").
-
-It does not change the engine. Flow lines come from the engine's own flow record
-(--record-flows), which holds header statistics only, never packet contents. That
-record goes to a temporary folder that is deleted when the viewer exits, unless
---record-dir is given.
-
-    python -m work.live_view --iface "Ethernet 2"
-    python -m work.live_view --iface "Ethernet 2" --ip 192.168.56.20
-    python -m work.live_view --from-record testbed/runs/<run> --speed 20
-
-Stop with Ctrl+C: the engine shuts down cleanly and the view ends on NOT PROTECTED.
+Usage (from monitoring/src): python -m work.live_view --iface "Wi-Fi"
 """
 
 from __future__ import annotations

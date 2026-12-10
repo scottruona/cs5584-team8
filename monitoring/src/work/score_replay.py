@@ -1,12 +1,12 @@
-"""Score a replay_pcap run against the CICIDS2017 TrafficLabelling labels.
+"""Score the engine's alerts from a CICIDS2017 replay against the dataset's labels.
 
-Labels are taken as given by the dataset: every IP pair (either direction) with a
-non-BENIGN row in the TrafficLabelling CSVs of that day carries that attack label.
-An alert whose source and destination form such a pair is credited to it; every
-other alert is a false alarm. Flows are labeled the same way.
+Labels are per IP pair: a pair with any attack row in that day's CSVs carries that
+label (both directions). Alerts on such a pair count for that attack; all other
+alerts are false alarms. A pair used by two attacks gets both names, e.g. "DDoS/PortScan".
+Writes score.json into the replay folder.
 
-Run from monitoring/:
-    python -m work.score_replay reports/replay_friday datasets/TrafficLabelling_/Friday-*.csv
+Usage (from monitoring/src):
+    python -m work.score_replay ../reports/replay_friday ../datasets/TrafficLabelling_/Friday-*.csv
 """
 
 from __future__ import annotations
@@ -101,7 +101,7 @@ def score(run: Path, csv_paths: list[Path]) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("run", type=Path)
+    parser.add_argument("run", type=Path, help="replay output folder from work.replay_pcap")
     parser.add_argument("csv", type=Path, nargs="+", help="TrafficLabelling CSVs of that day")
     args = parser.parse_args()
     result = score(args.run, args.csv)
