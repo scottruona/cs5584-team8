@@ -3,6 +3,7 @@
 </a>
 
 # Simple Network Protection for Home PCs (CS/ECE 5584, Team 8)
+Team: Scott Ruona, Rafe Sholler, Jaemyung Yu | Track: Industry
 
 A Windows app that watches a home PC's network traffic and warns the user about port
 scans and bot-like "check-in" traffic. It has two parts:
