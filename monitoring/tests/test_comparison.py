@@ -1,3 +1,5 @@
+"""Tests for running the old P2 model beside the engine (recorded, never alerted)."""
+
 from __future__ import annotations
 
 import io

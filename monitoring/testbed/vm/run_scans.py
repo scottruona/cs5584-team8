@@ -1,7 +1,7 @@
-"""Run nmap port scans inside the VM and record what was done and when.
+"""Run nmap scans from the VM against the host and record what was done and when.
 
-Each run appends one line to <experiment-dir>/ground_truth.jsonl and saves nmap's XML
-report under <experiment-dir>/nmap/. Only the host-only testbed network may be targeted.
+Each scan adds a line to <experiment-dir>/ground_truth.jsonl and saves nmap's XML report
+in <experiment-dir>/nmap/. Refuses any target outside the testbed network 192.168.56.0/24.
 """
 
 from __future__ import annotations
@@ -87,14 +87,17 @@ def run_one(run_id: str, scan: str, args: argparse.Namespace, nmap_dir: Path) ->
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--experiment-dir", type=Path, required=True)
-    parser.add_argument("--target", default="192.168.56.1")
-    parser.add_argument("--source-ip", default="192.168.56.20")
+    parser.add_argument("--experiment-dir", type=Path, required=True,
+                        help="run folder (shared with the host) for ground truth and nmap XML")
+    parser.add_argument("--target", default="192.168.56.1", help="host address to scan")
+    parser.add_argument("--source-ip", default="192.168.56.20",
+                        help="this VM's address, saved in the ground truth")
     parser.add_argument(
-        "--scans", nargs="+", choices=sorted(SCAN_FLAGS), default=["syn", "connect"]
+        "--scans", nargs="+", choices=sorted(SCAN_FLAGS), default=["syn", "connect"],
+        help="scan types: syn (-sS) and/or connect (-sT)",
     )
-    parser.add_argument("--repeat", type=int, default=10)
-    parser.add_argument("--top-ports", type=int, default=200)
+    parser.add_argument("--repeat", type=int, default=10, help="scans of each type")
+    parser.add_argument("--top-ports", type=int, default=200, help="nmap --top-ports value")
     parser.add_argument(
         "--pause",
         type=float,

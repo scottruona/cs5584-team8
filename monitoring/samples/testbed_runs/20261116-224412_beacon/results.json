@@ -1,0 +1,86 @@
+{
+  "experiment_id": "20261116-224412_beacon",
+  "warnings": [],
+  "clock_offset_seconds": 0.007954597473144531,
+  "engine": {
+    "events": 46,
+    "alerts": 1,
+    "flows_processed": 53,
+    "packets_seen": 180,
+    "observed_seconds": 213.77644395828247
+  },
+  "scenarios": {
+    "beacon_443_jitter0.6 [botnet_beacon]": {
+      "runs": 1,
+      "valid_runs": 1,
+      "detected": 0,
+      "latencies": []
+    },
+    "beacon_443_jitter0.6 [periodic_beacon]": {
+      "runs": 1,
+      "valid_runs": 1,
+      "detected": 1,
+      "latencies": [
+        93.52417421340942
+      ]
+    }
+  },
+  "unmatched_alerts": 0,
+  "unmatched_alerts_per_hour": 0.0,
+  "runs": [
+    {
+      "run_id": "beacon_443_jitter0.6_01",
+      "scenario": "beacon_443_jitter0.6 [botnet_beacon]",
+      "kind": "botnet_beacon",
+      "valid": true,
+      "invalid_reason": null,
+      "detected": false,
+      "latency_seconds": null,
+      "flow_stats": {
+        "flows": 53,
+        "one_packet_flows": 17,
+        "model_scored": 36,
+        "model_suspicious": 0,
+        "model_max_score": 0.0,
+        "p2_flows": 53,
+        "p2_threat_flows": 0,
+        "p2_first_verdict_seconds": null,
+        "end_reasons": {
+          "fin": 35,
+          "shutdown": 10,
+          "timeout": 8
+        }
+      }
+    },
+    {
+      "run_id": "beacon_443_jitter0.6_01",
+      "scenario": "beacon_443_jitter0.6 [periodic_beacon]",
+      "kind": "periodic_beacon",
+      "valid": true,
+      "invalid_reason": null,
+      "detected": true,
+      "latency_seconds": 93.52417421340942,
+      "flow_stats": {
+        "flows": 53,
+        "one_packet_flows": 17,
+        "model_scored": 36,
+        "model_suspicious": 0,
+        "model_max_score": 0.0,
+        "p2_flows": 53,
+        "p2_threat_flows": 0,
+        "p2_first_verdict_seconds": null,
+        "end_reasons": {
+          "fin": 35,
+          "shutdown": 10,
+          "timeout": 8
+        }
+      }
+    }
+  ],
+  "resources": {
+    "samples": 42,
+    "cpu_avg_percent": 0.003125,
+    "cpu_max_percent": 0.0375,
+    "rss_max_mb": 226.209792
+  }
+}

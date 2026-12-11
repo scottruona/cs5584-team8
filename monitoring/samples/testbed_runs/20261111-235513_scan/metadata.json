@@ -1,0 +1,32 @@
+{
+  "experiment_id": "20261111-235513_scan",
+  "scenario": "scan",
+  "note": "preliminary: rule vs P2 comparison",
+  "created_at": "2026-11-12T04:55:13.669705+00:00",
+  "python": "3.14.3",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "git": {
+    "commit": "eb003a9",
+    "branch": "main",
+    "uncommitted_changes": true
+  },
+  "command": [
+    "testbed\\host\\run_experiment.py",
+    "--note",
+    "preliminary: rule vs P2 comparison",
+    "--iface",
+    "\uc774\ub354\ub137 2",
+    "--settle",
+    "130",
+    "scan",
+    "--repeat",
+    "3",
+    "--pause",
+    "70",
+    "--pcap-iface",
+    "9"
+  ],
+  "clock_offset_seconds": 0.4981193542480469,
+  "clock_round_trip_seconds": 0.004996776580810547,
+  "engine_command": null
+}

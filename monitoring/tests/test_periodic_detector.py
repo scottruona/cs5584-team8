@@ -1,3 +1,5 @@
+"""Tests for the periodic-connection (timing) rule."""
+
 from __future__ import annotations
 
 import random

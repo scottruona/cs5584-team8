@@ -1,7 +1,10 @@
+"""Tests for the monitoring service loop and its events."""
+
 from __future__ import annotations
 
 import io
 import json
+import threading
 
 from home_net_monitor.app import build_service
 from home_net_monitor.domain import NetworkFlow
@@ -41,3 +44,21 @@ def test_service_emits_lifecycle_and_heartbeat_events() -> None:
         "monitoring.heartbeat",
         "service.stopped",
     ]
+
+
+def test_service_can_run_without_signal_handlers_in_worker_thread() -> None:
+    service = build_service(event_sink=JsonLineEventSink(io.StringIO()))
+    errors: list[ValueError] = []
+
+    def run_service() -> None:
+        try:
+            service.run(once=True, install_signal_handlers=False)
+        except ValueError as error:
+            errors.append(error)
+
+    worker = threading.Thread(target=run_service)
+    worker.start()
+    worker.join(timeout=2)
+
+    assert not worker.is_alive()
+    assert errors == []

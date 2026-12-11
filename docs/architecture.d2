@@ -1,5 +1,5 @@
 app: End-User Application {
-  electron: Electron UI
+  qt: Qt UI
   monitor: Monitoring Engine
   processor: Traffic Processor
   classifier: ML Classifier
@@ -8,8 +8,8 @@ app: End-User Application {
 
   monitor -> processor: Network Traffic
   processor -> classifier
-  classifier -> electron: Alerts and Recommendations
-  config -> electron
+  classifier -> qt: Alerts and Recommendations
+  config -> qt
 }
 
 networkconfig: User's Network Settings

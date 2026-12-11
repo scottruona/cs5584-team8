@@ -1,18 +1,14 @@
-"""Replay a capture file through the monitoring engine, offline and at full speed.
+"""Replay a capture file (e.g. a CICIDS2017 day) through the engine, offline at full speed.
 
-Every packet in the file is used; nothing is filtered. The engine runs with the
-same detectors and defaults as a live run (scan rule, Bot model with the beacon
-rule, periodic-connection rule), but time comes from the packet timestamps
-instead of the wall clock.
+Same detectors and settings as a live run; time comes from the packet timestamps.
+A small built-in pcapng parser replaces Scapy because Scapy is too slow for 10 M
+packets; --verify checks that both give the same header fields.
 
-Outputs in --out:
-- alerts.jsonl: every alert with the capture time it was raised at
-- flows.csv: every finished flow with the Bot model's score (no payloads)
-- summary.json: packet, flow, and alert counts
+Writes to --out: alerts.jsonl, flows.csv (every flow with its Bot score, no payloads),
+summary.json (counts).
 
-Run from monitoring/:
-    python -m work.replay_pcap datasets/pcap/Friday-WorkingHours.pcap --out reports/replay_friday
-    python -m work.replay_pcap datasets/pcap/Friday-WorkingHours.pcap --verify 200000
+Usage (from monitoring/src):
+    python -m work.replay_pcap <file.pcap> --out ../reports/replay_friday
 """
 
 from __future__ import annotations
@@ -345,8 +341,9 @@ def replay(path: Path, out: Path, bot_model: Path, step_seconds: float = 5.0) ->
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("pcap", type=Path, help="pcapng capture file")
-    parser.add_argument("--out", type=Path, help="Output directory")
-    parser.add_argument("--bot-model", type=Path, default=DEFAULT_BOT_MODEL)
+    parser.add_argument("--out", type=Path, help="output folder for alerts, flows and summary")
+    parser.add_argument("--bot-model", type=Path, default=DEFAULT_BOT_MODEL,
+                        help="Bot model file (default: model_artifacts/bot_rf_v1.joblib)")
     parser.add_argument(
         "--verify", type=int, metavar="N",
         help="Only compare the fast parser with Scapy on the first N packets",
@@ -361,4 +358,9 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except FileNotFoundError as error:
+        raise SystemExit(
+            f"Missing input: {error.filename or error}. Download the CICIDS2017 PCAP files first (see README, Full reproduction)."
+        ) from None

@@ -1,3 +1,5 @@
+"""Builds the engine: connects capture, the three detectors, and event output."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -44,18 +46,14 @@ def build_service(
     periodic: bool = True,
     compare_model: Path | None = None,
 ) -> MonitoringService:
-    """Build the service.
+    """Build the monitoring service.
 
-    With iface set, packets are captured live from that interface; without it, nothing
-    is captured. Port scans are detected by rule. Bot detection uses bot_model when it
-    can be loaded; pass bot_model=None to turn it off.
-
-    With record_dir set, events are also saved to engine_events.jsonl. record_flows also
-    saves each flow's headers, features and verdict to flows.jsonl.
-
-    periodic turns on the connection-timing beacon rule. compare_model (a P2 bundle
-    from work.baseline) adds that model's verdict to each recorded flow for
-    comparison; it needs record_flows and never raises alerts.
+    iface: capture interface; None captures nothing.
+    bot_model: Bot model file; None turns the Bot detector off.
+    periodic: turn the connection-timing rule on or off.
+    record_dir / record_flows: save events (and per-flow verdicts) for experiments.
+    compare_model: P2 model whose verdict is only recorded next to each flow.
+    The port-scan rule is always on.
     """
     if compare_model is not None and not record_flows:
         raise ValueError("compare_model needs record_flows")

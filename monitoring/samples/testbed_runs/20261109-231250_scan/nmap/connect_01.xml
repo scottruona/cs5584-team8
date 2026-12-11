@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE nmaprun>
+<?xml-stylesheet href="file:///usr/bin/../share/nmap/nmap.xsl" type="text/xsl"?>
+<!-- Nmap 7.94SVN scan initiated Tue Nov 10 04:13:27 2026 as: nmap -sT -Pn -n -T4 -&#45;top-ports 30 -oX /vagrant/runs/20261109-231250_scan/nmap/connect_01.xml 192.168.56.1 -->
+<nmaprun scanner="nmap" args="nmap -sT -Pn -n -T4 -&#45;top-ports 30 -oX /vagrant/runs/20261109-231250_scan/nmap/connect_01.xml 192.168.56.1" start="1794284007" startstr="Tue Nov 10 04:13:27 2026" version="7.94SVN" xmloutputversion="1.05">
+<scaninfo type="connect" protocol="tcp" numservices="30" services="21-23,25,53,80-81,110-111,113,135,139,143,199,443,445,465,548,587,993,995,1025,1720,1723,3306,3389,5900,6001,8080,8888"/>
+<verbose level="0"/>
+<debugging level="0"/>
+<host starttime="1794284007" endtime="1794284011"><status state="up" reason="user-set" reason_ttl="0"/>
+<address addr="192.168.56.1" addrtype="ipv4"/>
+<hostnames>
+</hostnames>
+<ports><extraports state="filtered" count="30">
+<extrareasons reason="no-response" count="30" proto="tcp" ports="21-23,25,53,80-81,110-111,113,135,139,143,199,443,445,465,548,587,993,995,1025,1720,1723,3306,3389,5900,6001,8080,8888"/>
+</extraports>
+</ports>
+</host>
+<runstats><finished time="1794284011" timestr="Tue Nov 10 04:13:31 2026" summary="Nmap done at Tue Nov 10 04:13:31 2026; 1 IP address (1 host up) scanned in 4.04 seconds" elapsed="4.04" exit="success"/><hosts up="1" down="0" total="1"/>
+</runstats>
+</nmaprun>

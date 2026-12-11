@@ -1,2 +1,1 @@
-"""Monitoring process lifecycle and external communication."""
-
+"""Main loop, event output, and experiment recording."""

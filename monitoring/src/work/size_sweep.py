@@ -1,13 +1,10 @@
-"""Map how the Bot model's score depends on message size alone.
+"""Map which message sizes the Bot model calls suspicious, all else fixed.
 
-Takes the main beacon flows recorded in a testbed run (flows.jsonl), keeps their
-measured packet counts and timing, and replaces only the forward and backward
-payload bytes with each value on a grid. The result shows which sizes the model
-calls suspicious. The flows are synthetic: real traffic of another size could also
-differ in packet count, so the live size sweep is the check on this map.
+Takes the median packet counts and timing of the recorded beacon flows and varies only
+the request and reply payload sizes (0-1500 B). The flows are synthetic, so the live
+size-sweep run is the check on this map.
 
-Run from monitoring/src:
-    python -m work.size_sweep ../testbed/runs/<id>/flows.jsonl
+Usage (from monitoring/src): python -m work.size_sweep ../testbed/runs/<id>/flows.jsonl
 """
 
 from __future__ import annotations
@@ -77,11 +74,12 @@ def response_band(cells: list[dict[str, float]]) -> list[int]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("flows", type=Path, help="flows.jsonl from a beacon run")
-    parser.add_argument("--port", type=int, default=None, help="Only flows to this port")
-    parser.add_argument("--model", type=Path, default=DEFAULT_MODEL)
-    parser.add_argument("--out", type=Path, default=None, help="Write the grid as JSON")
+    parser.add_argument("--port", type=int, default=None, help="use only flows to this port")
+    parser.add_argument("--model", type=Path, default=DEFAULT_MODEL,
+                        help="Bot model file (default: model_artifacts/bot_rf_v1.joblib)")
+    parser.add_argument("--out", type=Path, default=None, help="write the full grid as JSON")
     args = parser.parse_args()
 
     detector = BotModelDetector.load(args.model)

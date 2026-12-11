@@ -1,12 +1,14 @@
+"""Data types shared across the engine: a finished flow and a detector verdict."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 
 def utc_now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,8 +39,9 @@ class NetworkFlow:
 
 @dataclass(frozen=True, slots=True)
 class Detection:
+    """A detector's verdict on one flow: threat flag, score, and label."""
+
     threat: bool
     score: float
     label: str
     details: dict[str, Any] = field(default_factory=dict)
-

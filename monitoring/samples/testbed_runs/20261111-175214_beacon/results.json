@@ -1,0 +1,46 @@
+{
+  "experiment_id": "20261111-175214_beacon",
+  "warnings": [],
+  "clock_offset_seconds": 0.7633242607116699,
+  "engine": {
+    "events": 43,
+    "alerts": 0,
+    "flows_processed": 20,
+    "packets_seen": 206,
+    "observed_seconds": 200.78754448890686
+  },
+  "scenarios": {
+    "beacon_443": {
+      "runs": 1,
+      "valid_runs": 1,
+      "detected": 0,
+      "latencies": []
+    }
+  },
+  "unmatched_alerts": 0,
+  "unmatched_alerts_per_hour": 0.0,
+  "runs": [
+    {
+      "run_id": "beacon_443_01",
+      "scenario": "beacon_443",
+      "kind": "botnet_beacon",
+      "valid": true,
+      "invalid_reason": null,
+      "detected": false,
+      "latency_seconds": null,
+      "flow_stats": {
+        "flows": 18,
+        "one_packet_flows": 0,
+        "model_scored": 18,
+        "model_suspicious": 0,
+        "model_max_score": 0.0
+      }
+    }
+  ],
+  "resources": {
+    "samples": 39,
+    "cpu_avg_percent": 0.008653846153846153,
+    "cpu_max_percent": 0.075,
+    "rss_max_mb": 225.722368
+  }
+}

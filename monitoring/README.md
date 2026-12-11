@@ -1,8 +1,11 @@
 # Home Net Monitor
 
-This is the ML-based monitoring engine for Home-Net-Scan.
-It monitors network packets from PC and prevent threats.
-It might be executed on background, and create output event status as a JSON file.
+Setup, result reproduction and the Qt app are in the top-level `README.md`. This page
+describes the engine for developers.
+
+This is the monitoring engine for Home-Net-Scan. It watches the PC's network packets in
+the background, raises alerts on port scans and bot-like traffic (it does not block
+anything), and writes its status and alerts as JSON events.
 
 ## Environment
 
@@ -26,15 +29,24 @@ home-net-monitor --iface "Wi-Fi"        # monitor that interface (runs until sto
 home-net-monitor --once                 # one cycle, then exit (no capture without --iface)
 ```
 
-Without `--iface` nothing is captured. Each output line is a JSON event for the
-Electron main process. Use `Ctrl+C` or send a stop signal to stop the process.
+Without `--iface` nothing is captured. The command-line program writes one JSON event
+per line. Use `Ctrl+C` or send a stop signal to stop it.
+
+## Embedding in the Qt application
+
+The Python Qt app can use the engine directly instead of starting the command-line
+program. Build it with `home_net_monitor.app.build_service`, provide an `EventSink`
+that forwards events through Qt signals, and call
+`service.run(install_signal_handlers=False)` from a `QThread`. Stop it with
+`service.stop()`. Do not update Qt widgets directly from the event sink; handle the
+signals on the GUI thread.
 
 Detectors (all run in parallel; any one can raise an alert):
 
 | Alert kind | Detector | Needs |
 |---|---|---|
 | `port_scan` | Rule: 20+ ports of one host within 30 s | — |
-| `botnet_beacon` | Bot RF model on finished flows | `model_artifacts/bot_rf_v1.joblib` (see below) |
+| `botnet_beacon` | Bot RF model on finished flows | `model_artifacts/bot_rf_v1.joblib` (included) |
 | `periodic_beacon` | Rule: regular repeated connections to one service | — |
 
 If the Bot model file is missing, the engine turns Bot detection off and keeps the rules running.
@@ -58,35 +70,30 @@ python -m home_net_monitor --iface "Wi-Fi"
 - `capture/`: Collects packets or network flows.
 - `features/`: Converts network data into ML features.
 - `detection/`: Loads the model and detects threats.
-- `service/`: Manages the process and sends events to Electron.
+- `service/`: Manages packet processing and emits monitoring events.
 - `model_artifacts/`: Stores trained model files for deployment.
 - `tests/`: Contains pipeline unit tests.
 
 - `testbed/`: Controlled attack experiments (VM scanner, beacon); see `testbed/README.md`.
 
-Only the Electron main process should manage this program.
-The Renderer should not start the Python process directly.
-
 ## Bot model
 
-Model files are not in git. Put the CICIDS2017 MachineLearningCSV files in `datasets/`
-(uses `Monday-WorkingHours` and `Friday-WorkingHours-Morning`), then:
+The trained model is included. To retrain, put the CICIDS2017 MachineLearningCSV files in
+`datasets/` (uses `Monday-WorkingHours` and `Friday-WorkingHours-Morning`), then:
 
 ```powershell
 python -m pip install -e ".[ml]"
-python -m work.train_bot        # writes model_artifacts/bot_rf_v1.joblib
+python -m work.train_bot --name bot_rf_check   # the default name overwrites the included model
 ```
 
-Results and findings so far: `docs/ENGINE_STATUS.md`.
+## P2 model (comparison only)
 
-## ML baseline
-
-The CICIDS2017 training experiment is in `src/work/`. It trains a small binary
-model with the same features produced by `BasicFeatureExtractor`.
+`model_artifacts/cicids2017_home_pc_decision_tree.joblib` is the earlier P2 model: a
+Decision Tree on 4 features (packets, bytes, bytes per packet, destination port) trained on
+CICIDS2017 Bot and PortScan vs. benign rows. The engine never alerts on it; it is only
+scored next to our detectors. `python -m work.audit_p2` shows why its high test score did
+not hold up. To retrain it:
 
 ```powershell
-python -m pip install -e ".[ml]"
-train-home-pc-baseline
+python -m work.baseline --model-out ..\reports\p2_check.joblib   # the default path overwrites the included model
 ```
-
-See `src/work/README.md` for the selected scenarios, exclusions, and limits.

@@ -1,3 +1,5 @@
+"""Tests for the Bot model training helpers (padding, features, threshold)."""
+
 from __future__ import annotations
 
 import numpy as np

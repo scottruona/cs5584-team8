@@ -1,3 +1,5 @@
+"""Tests for the P2 training code (work.baseline)."""
+
 from __future__ import annotations
 
 import pandas as pd

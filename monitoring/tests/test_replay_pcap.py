@@ -1,3 +1,5 @@
+"""Tests that the fast pcapng parser matches the engine's Scapy parsing."""
+
 from __future__ import annotations
 
 import pytest

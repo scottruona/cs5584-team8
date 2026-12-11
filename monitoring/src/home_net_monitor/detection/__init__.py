@@ -1,2 +1,1 @@
-"""ML model loading and threat detection."""
-
+"""Detectors: port-scan rule, periodic-connection rule, and Bot model."""

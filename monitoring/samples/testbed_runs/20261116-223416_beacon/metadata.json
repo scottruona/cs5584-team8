@@ -1,0 +1,36 @@
+{
+  "experiment_id": "20261116-223416_beacon",
+  "scenario": "beacon",
+  "note": "fair cmp jitter 0",
+  "created_at": "2026-11-17T03:34:16.305469+00:00",
+  "python": "3.14.3",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "git": {
+    "commit": "7a9e094",
+    "branch": "main",
+    "uncommitted_changes": true
+  },
+  "command": [
+    "testbed\\host\\run_experiment.py",
+    "--note",
+    "fair cmp jitter 0",
+    "--iface",
+    "\uc774\ub354\ub137 2",
+    "beacon",
+    "--repeat",
+    "1",
+    "--ports",
+    "443",
+    "--interval",
+    "10",
+    "--count",
+    "18",
+    "--jitter",
+    "0",
+    "--pcap-iface",
+    "8"
+  ],
+  "clock_offset_seconds": 0.0033597946166992188,
+  "clock_round_trip_seconds": 0.01294851303100586,
+  "engine_command": null
+}

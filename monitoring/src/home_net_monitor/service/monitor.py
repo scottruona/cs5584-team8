@@ -1,3 +1,5 @@
+"""The engine's main loop: feeds packets to the detectors and emits events."""
+
 from __future__ import annotations
 
 import signal
@@ -20,12 +22,12 @@ TOO_SHORT = Detection(threat=False, score=0.0, label="too_short")
 
 
 class MonitoringService:
-    """Process captured packets every poll_seconds and report every interval_seconds.
+    """Process captured packets every poll_seconds; emit a heartbeat every interval_seconds.
 
-    Each packet goes to the scan detector immediately (no waiting for the flow to
-    end) and to the flow table. Flows that ended in a cycle are scored together by
-    the flow detector; with a beacon detector, repeated suspicious flows to the
-    same service raise a botnet_beacon alert. A single suspicious flow never does.
+    - Each packet goes straight to the port-scan and periodic rules, and into the flow table.
+    - Finished flows are scored by the Bot model in one batch; repeated suspicious
+      flows to one service raise botnet_beacon.
+    - Heartbeat counters (packets, flows, threats) cover the last interval only.
     """
 
     def __init__(
@@ -63,9 +65,10 @@ class MonitoringService:
         self._capture_error_reported = False
         self._reset_counters()
 
-    def run(self, once: bool = False) -> None:
+    def run(self, once: bool = False, install_signal_handlers: bool = True) -> None:
         self._running = True
-        self._install_signal_handlers()
+        if install_signal_handlers:
+            self._install_signal_handlers()
         self._packet_source.start()
         self._event_sink.emit(
             "service.started", {"interval_seconds": self._interval_seconds, **self._startup_info}
@@ -154,11 +157,8 @@ class MonitoringService:
                 self._event_sink.emit("threat.detected", alert)
 
     def _compare(self, flows: list[NetworkFlow]) -> list[dict[str, object] | None]:
-        """The P2 model's features and verdict for each flow, for the record only.
-
-        Every flow is scored, one-packet flows included, because that is what the
-        original P2 plan would have done in the engine.
-        """
+        """P2 model verdict per flow, recorded only. One-packet flows are included,
+        as the original P2 plan would have done."""
         if self._comparison_model is None or self._flow_recorder is None:
             return [None] * len(flows)
         model = self._comparison_model
@@ -169,6 +169,7 @@ class MonitoringService:
         ]
 
     def _report_capture_error(self) -> None:
+        """Emit capture.error once if the capture thread has died."""
         if self._capture_error_reported or self._packet_source.status() != "error":
             return
         self._capture_error_reported = True
