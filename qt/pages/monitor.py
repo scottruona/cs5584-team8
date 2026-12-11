@@ -1,12 +1,12 @@
 
 from __future__ import annotations
 
-import json
 import sys
 from collections.abc import Callable
 from typing import Any
 
 from home_net_monitor.app import build_service
+from home_net_monitor.capture.live_source import list_interfaces
 from home_net_monitor.service.events import EventSink
 from home_net_monitor.service.monitor import MonitoringService
 from PySide6 import QtCore, QtGui, QtWidgets
@@ -78,33 +78,68 @@ class MonitorPage(QtWidgets.QWidget):
         self._thread: QtCore.QThread | None = None
         self._worker: _MonitorWorker | None = None
 
-        self.interface_input = QtWidgets.QLineEdit(self)
-        self.interface_input.setPlaceholderText("Network interface (e.g. Wi-Fi)")
+        self.interface_dropdown = QtWidgets.QComboBox(self)
+        self.interface_dropdown.setPlaceholderText("Select a network interface")
+        self.interface_dropdown.setSizeAdjustPolicy(
+            QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToContents
+        )
         self.start_button = QtWidgets.QPushButton("Start monitoring", self)
         self.stop_button = QtWidgets.QPushButton("Stop", self)
         self.stop_button.setEnabled(False)
         self.status_label = QtWidgets.QLabel("Stopped", self)
-        self.event_log = QtWidgets.QTextEdit(self)
-        self.event_log.setReadOnly(True)
+        self._populate_interfaces()
+        self.event_table = QtWidgets.QTableWidget(0, 3, self)
+        self.event_table.setHorizontalHeaderLabels(["Time", "Activity", "Details"])
+        self.event_table.setEditTriggers(
+            QtWidgets.QAbstractItemView.EditTrigger.NoEditTriggers
+        )
+        self.event_table.setSelectionBehavior(
+            QtWidgets.QAbstractItemView.SelectionBehavior.SelectRows
+        )
+        self.event_table.setWordWrap(True)
+        self.event_table.verticalHeader().setVisible(False)
+        header = self.event_table.horizontalHeader()
+        header.setSectionResizeMode(0, QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(1, QtWidgets.QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(2, QtWidgets.QHeaderView.ResizeMode.Stretch)
 
         controls = QtWidgets.QHBoxLayout()
-        controls.addWidget(self.interface_input)
+        controls.addWidget(self.interface_dropdown)
         controls.addWidget(self.start_button)
         controls.addWidget(self.stop_button)
 
         layout = QtWidgets.QVBoxLayout(self)
         layout.addLayout(controls)
         layout.addWidget(self.status_label)
-        layout.addWidget(self.event_log)
+        layout.addWidget(self.event_table)
 
         self.start_button.clicked.connect(self.start_monitoring)
         self.stop_button.clicked.connect(self.stop_monitoring)
 
+    def _populate_interfaces(self) -> None:
+        try:
+            interfaces = list_interfaces()
+        except (OSError, RuntimeError) as error:
+            self.status_label.setText(f"Could not list network interfaces: {error}")
+            return
+
+        for name, description, ip in interfaces:
+            label = name
+            if description and description != name:
+                label += f" - {description}"
+            if ip:
+                label += f" ({ip})"
+            self.interface_dropdown.addItem(label, name)
+
+        self.interface_dropdown.setCurrentIndex(-1)
+        if not interfaces:
+            self.status_label.setText("No network interfaces are available.")
+
     @QtCore.Slot()
     def start_monitoring(self) -> None:
-        interface = self.interface_input.text().strip()
-        if not interface:
-            self.status_label.setText("Enter a network interface to start.")
+        interface = self.interface_dropdown.currentData()
+        if not isinstance(interface, str) or not interface.strip():
+            self.status_label.setText("Select a network interface to start.")
             return
 
         try:
@@ -136,7 +171,7 @@ class MonitorPage(QtWidgets.QWidget):
                 )
             return
 
-        self.event_log.clear()
+        self.event_table.setRowCount(0)
         self.status_label.setText("Starting...")
         self.start_button.setEnabled(False)
 
@@ -164,7 +199,12 @@ class MonitorPage(QtWidgets.QWidget):
 
     @QtCore.Slot(str, dict)
     def _show_event(self, event_type: str, payload: dict[str, object]) -> None:
-        self.event_log.append(f"{event_type}: {json.dumps(payload, default=str)}")
+        activity, details = self._format_event(event_type, payload)
+        self._append_event(
+            activity,
+            details,
+            alert=event_type in {"threat.detected", "capture.error"},
+        )
         if event_type == "service.started":
             self.status_label.setText("Monitoring")
             self.stop_button.setEnabled(True)
@@ -172,7 +212,63 @@ class MonitorPage(QtWidgets.QWidget):
     @QtCore.Slot(str)
     def _show_error(self, message: str) -> None:
         self.status_label.setText(f"Error: {message}")
-        self.event_log.append(f"Error: {message}")
+        self._append_event("Error", message, alert=True)
+
+    @staticmethod
+    def _format_event(event_type: str, payload: dict[str, object]) -> tuple[str, str]:
+        if event_type == "service.started":
+            interval = payload.get("interval_seconds")
+            try:
+                interval_text = f"{float(interval):g} seconds"
+            except (OverflowError, TypeError, ValueError):
+                interval_text = "an unspecified interval"
+            details = [
+                f"Bot detection: {payload.get('bot_detection', 'unknown')}",
+                f"Periodic detection: {payload.get('periodic_detection', 'unknown')}",
+                f"Status updates every {interval_text}",
+            ]
+            return "Monitoring started", "; ".join(details)
+        if event_type == "service.stopped":
+            return "Monitoring stopped", "Packet monitoring has stopped."
+        if event_type == "monitoring.heartbeat":
+            details = (
+                f"Capture: {payload.get('capture_status', 'unknown')}  |  "
+                f"Packets: {payload.get('packets_seen', 0)} "
+                f"({payload.get('packets_dropped', 0)} dropped)  |  "
+                f"Connections: {payload.get('flows_processed', 0)} processed, "
+                f"{payload.get('active_flows', 0)} active  |  "
+                f"Alerts: {payload.get('threats_detected', 0)}"
+            )
+            return "Status update", details
+        if event_type == "threat.detected":
+            return "Threat detected", str(
+                payload.get("summary") or "A potential network threat was detected."
+            )
+        if event_type == "capture.error":
+            return "Capture error", str(
+                payload.get("message") or "Packet capture stopped unexpectedly."
+            )
+        activity = event_type.replace(".", " ").replace("_", " ").capitalize()
+        return activity, "; ".join(
+            f"{key.replace('_', ' ').capitalize()}: {value}"
+            for key, value in payload.items()
+        )
+
+    def _append_event(self, activity: str, details: str, alert: bool = False) -> None:
+        row = self.event_table.rowCount()
+        self.event_table.insertRow(row)
+        values = (
+            QtCore.QDateTime.currentDateTime().toString("HH:mm:ss"),
+            activity,
+            details,
+        )
+        for column, value in enumerate(values):
+            item = QtWidgets.QTableWidgetItem(value)
+            if alert:
+                item.setForeground(QtGui.QColor("#b42318"))
+            self.event_table.setItem(row, column, item)
+        self.event_table.resizeRowToContents(row)
+        self.event_table.scrollToBottom()
 
     @QtCore.Slot()
     def _monitoring_finished(self) -> None:

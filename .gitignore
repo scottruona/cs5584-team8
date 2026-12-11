@@ -141,3 +141,14 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# VS 
+.vs/*
+.vscode/*
+
+# Build output
+dist/
+HomeNetMonitor.dist/
+*.exe
+*.zip
+InstallForceProject.ifp
