@@ -8,7 +8,7 @@ dependencies = [
 ]
 
 [tool.pyside6-project]
-files = ["main.py"]
+files = ["HomeNetMonitor.py"]
 
 [tool.pyside6.deploy]
 title = "HomeNetMonitor"
