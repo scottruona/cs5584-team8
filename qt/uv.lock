@@ -23,6 +23,7 @@ dependencies = [
 requires-dist = [
     { name = "joblib", marker = "extra == 'dev'", specifier = ">=1.4" },
     { name = "joblib", marker = "extra == 'ml'", specifier = ">=1.4" },
+    { name = "matplotlib", marker = "extra == 'figures'", specifier = ">=3.9" },
     { name = "numpy", marker = "extra == 'dev'", specifier = ">=2.0" },
     { name = "numpy", marker = "extra == 'ml'", specifier = ">=2.0" },
     { name = "pandas", marker = "extra == 'dev'", specifier = ">=2.2" },
@@ -34,7 +35,7 @@ requires-dist = [
     { name = "scikit-learn", marker = "extra == 'dev'", specifier = ">=1.5" },
     { name = "scikit-learn", marker = "extra == 'ml'", specifier = ">=1.5" },
 ]
-provides-extras = ["ml", "dev", "testbed"]
+provides-extras = ["ml", "dev", "testbed", "figures"]
 
 [[package]]
 name = "homenetmonitorqt"
