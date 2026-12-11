@@ -2,7 +2,7 @@ test,detector,attacks,detected,detection_rate,fnr,alerts,alerts_on_intended_atta
 "Live: nmap scans, 3 SYN + 3 connect",port_scan,6,6,1.0,0.0,6,6,1.0,6,1.0,1 experiment(s)
 "Live: beacons, jitter 0 / 0.3 / 0.6, two sessions",periodic_beacon,6,6,1.0,0.0,6,6,1.0,6,1.0,6 experiment(s)
 Live: default-size beacons,botnet_beacon,8,0,0.0,1.0,0,0,,0,,8 experiment(s)
-Live: message-size sweep (1 of 8 sizes in the CICIDS band),botnet_beacon,8,1,0.125,0.875,1,1,1.0,1,1.0,1 experiment(s)
+Live: message-size sweep (2 of 8 sizes in the CICIDS band),botnet_beacon,8,1,0.125,0.875,1,1,1.0,1,1.0,1 experiment(s)
 Replay Friday: ARES bot victims,botnet_beacon,5,5,1.0,0.0,1129,36,0.0319,1128,0.9991,"most alerts are on the port scan, about one per scanned port"
 Replay Friday: ARES bot victims,periodic_beacon,5,5,1.0,0.0,2784,239,0.0858,2229,0.8006,"most alerts are on the port scan, about one per scanned port"
 Replay Friday: port-scan attacker,port_scan,1,1,1.0,0.0,10,9,0.9,9,0.9,the scan and DDoS share one IP pair in the labels

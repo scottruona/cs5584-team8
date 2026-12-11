@@ -42,7 +42,7 @@ LIVE_TESTS: list[tuple[str, str, list[str]]] = [
     ("Live: nmap scans, 3 SYN + 3 connect", "port_scan", ["20261111-235513_scan"]),
     ("Live: beacons, jitter 0 / 0.3 / 0.6, two sessions", "periodic_beacon", JITTER_RUNS),
     ("Live: default-size beacons", "botnet_beacon", JITTER_RUNS + SHAPE_CHECK_RUNS),
-    ("Live: message-size sweep (1 of 8 sizes in the CICIDS band)", "botnet_beacon",
+    ("Live: message-size sweep (2 of 8 sizes in the CICIDS band)", "botnet_beacon",
      [SIZE_SWEEP_RUN]),
 ]
 COLUMNS = [
