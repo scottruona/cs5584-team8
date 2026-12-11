@@ -7,7 +7,7 @@ title = HomeNetMonitor
 project_dir = .
 
 # source file entry point path. default = main.py
-input_file = main.py
+input_file = HomeNetMonitor.py
 
 # directory where the executable output is generated
 exec_directory = ..
@@ -16,7 +16,7 @@ exec_directory = ..
 project_file = pyproject.toml
 
 # application icon
-icon = D:\cs5584-team8\qt\.venv\Lib\site-packages\PySide6\scripts\deploy_lib\pyside_icon.ico
+icon = D:\cs5584-team8\HomeNetMonitorLogo.ico
 
 [python]
 
@@ -37,7 +37,7 @@ qml_files =
 excluded_qml_plugins = 
 
 # qt modules used. comma separated
-modules = Core,Gui,Widgets
+modules = Core,Widgets
 
 # qt plugins used by the application. only relevant for desktop deployment
 # for qt plugins used in android application see [android][plugins]
@@ -99,7 +99,6 @@ macos.permissions =
 # standalone creates a folder with the executable and its dependencies.
 # onefile creates a single executable that unpacks itself at every start.
 # mode = onefile
-
 # specify any extra nuitka arguments
 extra_args = --quiet --noinclude-qt-translations --windows-console-mode=disable
 
