@@ -1,3 +1,7 @@
+<a href="https://apps.microsoft.com/detail/9P8W4QHX04FQ?referrer=appbadge&mode=full" target="_blank"  rel="noopener noreferrer">
+	<img src="https://get.microsoft.com/images/en-us%20dark.svg" width="200"/>
+</a>
+
 # Simple Network Protection for Home PCs (CS/ECE 5584, Team 8)
 
 A Windows app that watches a home PC's network traffic and warns the user about port
