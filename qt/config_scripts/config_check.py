@@ -34,8 +34,8 @@ def get_network_visibility():
 
 
 def get_firewall_status():
-    res = _run_powershell('Get-NetFirewallProfile | Where-Object Enabled -eq "True" | measure | select -expand Count')
-    if res.stdout != "3":
+    res = subprocess.run([pshell_path, 'Get-NetFirewallProfile | Where-Object Enabled -eq "True" | measure | select -expand Count'], capture_output=True, text=True)
+    if res.stdout.strip() != "3":
         report["firewall_status"] = {
             "result": "Missing firewall protections",
             "status": "Fail",
