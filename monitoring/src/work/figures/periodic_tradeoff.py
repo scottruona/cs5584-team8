@@ -5,14 +5,13 @@ Usage (from monitoring/):
     python src/work/figures/periodic_tradeoff.py . OUT.png --report   # report version
 
 Inputs:
-- reports/replay_monday/alerts.jsonl and reports/replay_friday/alerts.jsonl, written by
-  `python -m work.replay_pcap <CICIDS2017 PCAP> --out ../reports/replay_<day>` (run from src/).
+- reports/cv_limits.csv, written by `python -m work.cv_limits <Monday pcap> <Friday pcap>`
+  (run from src/; a copy is in samples/reports).
 - The jittered-beacon CVs in JITTER below (copied by hand, see the comment there).
 """
 
 import argparse
-import collections
-import json
+import csv
 from pathlib import Path
 
 import matplotlib
@@ -21,43 +20,25 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-parser.add_argument("root", type=Path, help="folder that holds reports/replay_<day>/")
+parser.add_argument("root", type=Path, help="folder that holds reports/cv_limits.csv")
 parser.add_argument("out", type=Path, help="output PNG file")
 parser.add_argument("--report", action="store_true", help="report version: no title, smaller canvas")
 args = parser.parse_args()
 ROOT, OUT = args.root, args.out
-# CICIDS2017 Friday: ARES C2 server and the external attacker, from the dataset description
-# (https://www.unb.ca/cic/datasets/ids-2017.html).
-C2, ATT = "205.174.165.73", "172.16.0.1"
-
-
-def load(day):
-    svc, bots = collections.defaultdict(list), collections.defaultdict(list)
-    for line in (ROOT / f"reports/replay_{day}/alerts.jsonl").open():
-        a = json.loads(line)
-        if a["kind"] != "periodic_beacon":
-            continue
-        ips = (a["source_ip"], a["destination_ip"])
-        cv = a["evidence"]["interval_cv"]
-        if C2 in ips:
-            bots[a["source_ip"]].append(cv)
-        elif ATT not in ips:
-            svc[(a["source_ip"], a["destination_ip"], a.get("destination_port"))].append(cv)
-    return svc, bots
-
-
-mon, _ = load("monday")
-_, bots = load("friday")
+# Monday false alarms and ARES hosts caught per CV limit: a full rerun of the rule per
+# limit on the raw captures, written by `python -m work.cv_limits`.
+with (ROOT / "reports/cv_limits.csv").open(encoding="utf-8") as handle:
+    CV_ROWS = list(csv.DictReader(handle))
+TH = [float(r["cv_limit"]) for r in CV_ROWS]
+fa = [int(r["monday_false_alarms"]) for r in CV_ROWS]
+print(fa)  # Monday false alarms per CV limit; prints [200, 367, 548, 745]
 # Hardcoded: evidence.interval_cv of the periodic_beacon alert in
 # 20261112-004733_beacon/engine_events.jsonl (jitter 0.3) and
 # 20261112-005121_beacon/engine_events.jsonl (jitter 0.6).
 # The packet-recorded reruns (20261116-224009 / -224412, same seed) give 0.1247 / 0.1933.
+# Rerunning the rule on these runs' connection times at 0.001 / 0.01 / 0.05 gives no alert,
+# so "caught" at a limit is the same as "this CV is at or under the limit".
 JITTER = {"±30%": 0.1246, "±60%": 0.1932}
-# CV limits to compare; 0.2 is the engine default (PeriodicConnectionDetector max_cv in
-# home_net_monitor/detection/periodic_detector.py).
-TH = [0.001, 0.01, 0.05, 0.2]
-fa = [sum(sum(c <= t for c in v) for v in mon.values()) for t in TH]
-print(fa)  # Monday false alarms per CV limit; prints [169, 334, 507, 745]
 # CV = std / mean of the gaps between check-ins; shown as "allowed timing variation".
 LABELS = ["0.1%", "1%", "5%", "20%\n(current)"]
 
@@ -102,10 +83,10 @@ ax.spines["bottom"].set_color(GRID)
 ax.tick_params(length=0)
 ax.set_xlim(-0.5, 3.5)
 
-# ARES hosts with at least one alert at or under each limit (5 of 5 at every limit).
-bot_hits = [sum(any(c <= t for c in v) for v in bots.values()) for t in TH]
+# ARES hosts caught at each limit (5 of 5 at every limit).
 rows = [
-    ("Bot with a fixed timer", [h == len(bots) for h in bot_hits]),
+    ("Bot with a fixed timer",
+     [int(r["ares_hosts_caught"]) == int(r["ares_hosts"]) for r in CV_ROWS]),
     ("Bot with random delay", [all(cv <= t for cv in JITTER.values()) for t in TH]),
 ]
 xt = ax.get_xaxis_transform()

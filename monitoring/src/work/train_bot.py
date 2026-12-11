@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import json
 import time
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -102,8 +103,17 @@ def build_model(config: TrainingConfig) -> RandomForestClassifier:
     )
 
 
-def bot_scores(model: RandomForestClassifier, features: np.ndarray) -> np.ndarray:
-    return model.predict_proba(features)[:, list(model.classes_).index(1)]
+def bot_scores(model: Any, features: np.ndarray) -> np.ndarray:
+    """Scores on one thread, as the engine does. Parallel scoring adds the tree votes in a
+    varying order; the last-bit differences flip flows tied at the threshold between runs."""
+    jobs = getattr(model, "n_jobs", None)
+    if jobs is not None:
+        model.n_jobs = 1
+    try:
+        return model.predict_proba(features)[:, list(model.classes_).index(1)]
+    finally:
+        if jobs is not None:
+            model.n_jobs = jobs
 
 
 def threshold_for(benign_scores: np.ndarray, false_positive_target: float) -> float:
@@ -143,15 +153,27 @@ def make_splits(dataset_dir: Path, config: TrainingConfig) -> Splits:
     )
 
 
-def _fit(config: TrainingConfig, benign: np.ndarray, bot: np.ndarray) -> RandomForestClassifier:
-    model = build_model(config)
+ModelBuilder = Callable[[TrainingConfig], Any]
+
+
+def _fit(
+    config: TrainingConfig,
+    benign: np.ndarray,
+    bot: np.ndarray,
+    build: ModelBuilder = build_model,
+) -> Any:
+    model = build(config)
     features = np.vstack([benign, bot])
     labels = np.concatenate([np.zeros(len(benign), dtype=int), np.ones(len(bot), dtype=int)])
     model.fit(features, labels)
     return model
 
 
-def cross_validate(splits: Splits, config: TrainingConfig) -> list[dict[str, Any]]:
+def cross_validate(
+    splits: Splits, config: TrainingConfig, build: ModelBuilder = build_model
+) -> list[dict[str, Any]]:
+    """Holds out each time block of Bot rows in turn. `build` makes the model (default:
+    the engine's forest; work.compare_bot_models passes a single tree)."""
     names = config.feature_names
     benign_train = feature_matrix(splits.benign_train, names)
     validation = feature_matrix(splits.benign_validation, names)
@@ -164,13 +186,15 @@ def cross_validate(splits: Splits, config: TrainingConfig) -> list[dict[str, Any
     folds = []
     for index, held_out in enumerate(blocks):
         train_bot = np.setdiff1d(np.arange(len(splits.bot)), held_out)
-        model = _fit(config, benign_train, bot_all[train_bot])
-        threshold = threshold_for(bot_scores(model, validation), config.false_positive_target)
+        model = _fit(config, benign_train, bot_all[train_bot], build)
+        validation_scores = bot_scores(model, validation)
+        threshold = threshold_for(validation_scores, config.false_positive_target)
         folds.append(
             {
                 "fold": index + 1,
                 "bot_rows_held_out": len(held_out),
                 "threshold": threshold,
+                "distinct_validation_scores": len(np.unique(validation_scores)),
                 "bot_detection": rate(bot_scores(model, bot_all[held_out]), threshold),
                 "false_positive_rate": rate(bot_scores(model, test), threshold),
                 "depadded_bot_detection": rate(

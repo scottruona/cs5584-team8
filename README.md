@@ -71,14 +71,18 @@ Each step: the report result, the command, and what it should print.
    python -m work.detection_table --runs ..\samples\testbed_runs --reports ..\samples\reports
    ```
    Live: scans 6/6, beacons 6/6 (timing rule) and 0/8 (Bot model). Replay: infected
-   hosts 5/5, precision 3.2% (Bot model) and 8.6% (timing rule).
+   hosts 5/5, precision 3.2% (Bot model) and 8.6% (timing rule). The FNR (miss rate)
+   column is 0% on these rows except the Bot model's 0/8 (100%).
+   This table counts the Friday port scan per attacker (1/1). The report also counts it
+   per scan burst (4 of 5 caught, miss rate 20%); that needs the full replay's flow list,
+   which holds real IP addresses and is not in `samples`. See 2.5.1 to reproduce it.
 
 2. **False alarms on a benign day, their causes, and stricter timing limits**
    ```powershell
    python -m work.analyze_replay --reports ..\samples\reports
    ```
    745 false alarms (7.67 per host-hour), about half of them web traffic;
-   169 / 334 / 507 / 745 false alarms at limits 0.001 / 0.01 / 0.05 / 0.2.
+   200 / 367 / 548 / 745 false alarms at limits 0.001 / 0.01 / 0.05 / 0.2.
 
 3. **Live scan test, with the old P2 model on the same scans**
    ```powershell
@@ -105,7 +109,8 @@ Each step: the report result, the command, and what it should print.
    ```powershell
    python -m work.size_sweep ..\samples\testbed_runs\20261111-182457_beacon\flows.jsonl
    ```
-   Suspicious only for 132–146-byte replies.
+   Suspicious for most requests only with 132–146-byte replies; 99.5% of the suspicious
+   cases lie within 15 bytes of that range.
 
 7. **How often random delay escapes the timing rule**
    ```powershell
@@ -117,6 +122,7 @@ Each step: the report result, the command, and what it should print.
    ```powershell
    python work\figures\periodic_tradeoff.py ..\samples tradeoff.png --report
    python work\figures\architecture.py architecture.png --report
+   python work\figures\rule_timelines.py ..\samples\testbed_runs rule_timelines.png
    ```
 
 9. **Load and adapter loss on a real PC (recorded summaries included):** open
@@ -189,22 +195,35 @@ If a file is missing, the scripts stop with a message naming it.
 
 ```powershell
 python -m work.train_bot --name bot_rf_check      # a new name, so the committed model is not overwritten
+python -m work.compare_bot_models
 python -m work.audit_p2
 python -m work.replay_pcap ..\datasets\pcap\Friday-WorkingHours.pcap --out ..\reports\replay_friday
 python -m work.score_replay ..\reports\replay_friday (Get-ChildItem ..\datasets\TrafficLabelling_\Friday-*.csv).FullName
 python -m work.replay_pcap ..\datasets\pcap\Monday-WorkingHours.pcap --out ..\reports\replay_monday
 python -m work.score_replay ..\reports\replay_monday ..\datasets\TrafficLabelling_\Monday-WorkingHours.pcap_ISCX.csv
+python -m work.cv_limits ..\datasets\pcap\Monday-WorkingHours.pcap ..\datasets\pcap\Friday-WorkingHours.pcap --out ..\reports\cv_limits.csv
 ```
 
 **Check:**
 
 - `reports\bot_rf_check.json`: about 66% Bot detection at 0.47% false positives.
+- `compare_bot_models` prints, and saves to `reports\bot_model_comparison.json`, a single
+  decision tree against the forest under the same evaluation: Bot 65.2% vs 66.4% on
+  average, but false positives 0.01–0.54% vs 0.44–0.50% across blocks (target 0.5%), and
+  30.3% vs 66.3% with the worst-case padding removed.
 - `audit_p2` prints, and saves to `reports\audit_p2.json`: test rows with an identical
   training row 70.5% (benign) / 73.0% (Bot) / 99.9% (PortScan); with a time-block split
   instead of a random one, the P2 model detects Bot 64.4% and PortScan 99.8% at 0.91%
   false positives.
 - With `reports\replay_*\` in place, rerun 2.3 steps 1 and 2 with
-  `--reports ..\reports`, and step 8 with `..` in place of `..\samples`.
+  `--reports ..\reports`, and step 8 with `..` in place of `..\samples`. Step 2 then also
+  lists the attacker's scan bursts in the Friday replay (it needs `replay_friday\flows.csv`):
+  the scan rule alerted on 4 of 5 (miss rate 20%), the first after 43.5 s; the missed
+  burst covered 82 ports.
+- `reports\cv_limits.csv`: the periodic rule rerun on both captures at each CV limit.
+  Monday false alarms 200 / 367 / 548 / 745 for limits 0.001 / 0.01 / 0.05 / 0.2, and the
+  5 infected Friday hosts caught at every limit (the same values as
+  `samples\reports\cv_limits.csv`).
 
 #### 2.5.2 VM testbed (live attacks)
 
@@ -256,7 +275,7 @@ python testbed\host\run_experiment.py --iface "Ethernet 2" scan --repeat 3 --pca
 python testbed\host\run_experiment.py --iface "Ethernet 2" beacon --ports 443 --repeat 1 --jitter 0.3 --pcap-iface 5
 ```
 
-The scan run takes about 8 minutes, the beacon run about 3.
+The scan run takes about 8 minutes, the beacon run about 3.5 minutes.
 
 **Check:** a results table is printed at the end and saved as
 `testbed\runs\<date-time>_<scan|beacon>\results.md`: every scan and beacon should be

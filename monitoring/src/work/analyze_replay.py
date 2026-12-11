@@ -4,12 +4,12 @@ Builds on work.score_replay's counts:
 - Monday false alarms of the periodic rule per host-hour, and their top ports.
 - False-alarm causes by destination port (internal FTP / file sharing / directory vs.
   external web / mail), for Monday and Friday's benign traffic.
-- CV-limit table: false alarms and bots caught at stricter limits (cv_limits.csv).
+- CV-limit table: read from cv_limits.csv, written by work.cv_limits from the captures.
 - ARES check-in timing, and when the Bot model fired.
 - Attacker scan bursts (needs flows.csv) and whether the scan rule alerted on each.
 
 Usage (from monitoring/src): python -m work.analyze_replay
-  -> ../reports/replay_analysis.json and ../reports/cv_limits.csv
+  -> ../reports/replay_analysis.json
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ import datetime as dt
 import ipaddress
 import json
 import statistics
-from collections import Counter, defaultdict
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -40,7 +40,6 @@ INTERNAL_CAUSES = {
 EXTERNAL_CAUSES = {"Web (HTTP, HTTPS)": {80, 443}, "Mail (SMTPS)": {465, 587}}
 # The dataset's local clock (ADT, UTC-3); its documented attack times match this.
 LOCAL = dt.timezone(dt.timedelta(hours=-3))
-CV_LIMITS = (0.001, 0.01, 0.05, 0.2)  # 0.2 is the engine default
 BURST_GAP_SECONDS = 30.0  # a longer gap between attacker flows starts a new burst
 MIN_BURST_PORTS = 20  # the scan rule's port threshold
 
@@ -112,36 +111,16 @@ def false_alarm_causes(alerts: list[dict[str, Any]]) -> list[dict[str, Any]]:
     ]
 
 
-def cv_limit_table(monday: Path, friday: Path) -> list[dict[str, Any]]:
-    benign = defaultdict(list)
-    hours = _hours(monday)
-    periodic = [a for a in _alerts(monday) if a["kind"] == "periodic_beacon"]
-    hosts = len({a["source_ip"] for a in periodic})
-    for a in periodic:
-        benign[(a["source_ip"], a["destination_ip"], a["destination_port"])].append(
-            a["evidence"]["interval_cv"]
-        )
-    ares = defaultdict(list)
-    for a in _alerts(friday):
-        if a["kind"] == "periodic_beacon" and C2 in (a["source_ip"], a["destination_ip"]):
-            ares[a["source_ip"]].append(a["evidence"]["interval_cv"])
-    rows = []
-    for limit in CV_LIMITS:
-        alerts = sum(sum(cv <= limit for cv in cvs) for cvs in benign.values())
-        rows.append(
-            {
-                "cv_limit": limit,
-                "monday_false_alarms": alerts,
-                "per_host_hour": round(alerts / hosts / hours, 2),
-                "monday_services_alerting": sum(
-                    any(cv <= limit for cv in cvs) for cvs in benign.values()
-                ),
-                "ares_hosts_caught": sum(any(cv <= limit for cv in cvs) for cvs in ares.values()),
-                "ares_hosts": len(ares),
-            }
-        )
-    return rows
-
+def cv_limit_table(path: Path) -> list[dict[str, Any]] | None:
+    """Rows written by work.cv_limits (a rerun of the rule per limit on the raw captures)."""
+    if not path.exists():
+        return None
+    with path.open(encoding="utf-8") as handle:
+        return [
+            {key: (float(value) if key in ("cv_limit", "per_host_hour") else int(value))
+             for key, value in row.items()}
+            for row in csv.DictReader(handle)
+        ]
 
 def ares(friday: Path) -> dict[str, Any]:
     alerts = _alerts(friday)
@@ -224,16 +203,12 @@ def main() -> None:
             "monday": false_alarm_causes(_alerts(monday)),
             "friday_benign": false_alarm_causes(friday_false),
         },
-        "cv_limits": cv_limit_table(monday, friday),
+        "cv_limits": cv_limit_table(args.reports / "cv_limits.csv"),
         "ares": ares(friday),
         "scan_bursts": scan_bursts(friday) if has_flows else None,
         "friday_hours": _hours(friday),
     }
     (args.reports / "replay_analysis.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
-    with (args.reports / "cv_limits.csv").open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=list(result["cv_limits"][0]))
-        writer.writeheader()
-        writer.writerows(result["cv_limits"])
 
     m = result["monday"]
     print(f"Monday ({m['hours']:.2f} h): {m['alerts']} periodic false alarms, {m['hosts']} hosts, "
@@ -246,8 +221,11 @@ def main() -> None:
         for row in rows:
             print(f"  {row['cause']:<66} {row['alerts']:4d} ({row['share'] * 100:4.1f}%), "
                   f"{row['services']:3d} services, ports {row['ports']}")
-    print("CV limit | Monday false alarms (per host-hour) | services | ARES hosts caught")
-    for row in result["cv_limits"]:
+    if result["cv_limits"] is None:
+        print(f"CV limits: skipped, {args.reports / 'cv_limits.csv'} not found (written by work.cv_limits)")
+    else:
+        print("CV limit | Monday false alarms (per host-hour) | services | ARES hosts caught")
+    for row in result["cv_limits"] or []:
         print(f"  {row['cv_limit']:<6} | {row['monday_false_alarms']:4d} ({row['per_host_hour']}) | "
               f"{row['monday_services_alerting']:3d} | {row['ares_hosts_caught']}/{row['ares_hosts']}")
     a = result["ares"]
@@ -263,7 +241,7 @@ def main() -> None:
         print(f"  {b['start_local']}-{b['end_local']} {b['distinct_ports']:4d} ports, "
               f"{b['flows']:6d} flows: {'alerted' if b['alerted'] else 'no alert'}"
               + (f" after {b['first_alert_delay_seconds']} s" if b["alerted"] else ""))
-    print(f"\nWrote {args.reports / 'replay_analysis.json'} and {args.reports / 'cv_limits.csv'}")
+    print(f"\nWrote {args.reports / 'replay_analysis.json'}")
 
 
 if __name__ == "__main__":
