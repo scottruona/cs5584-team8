@@ -98,7 +98,7 @@ macos.permissions =
 # mode of using nuitka. accepts standalone or onefile. default = standalone
 # standalone creates a folder with the executable and its dependencies.
 # onefile creates a single executable that unpacks itself at every start.
-mode = onefile
+# mode = onefile
 
 # specify any extra nuitka arguments
 extra_args = --quiet --noinclude-qt-translations --windows-console-mode=disable

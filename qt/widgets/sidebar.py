@@ -18,9 +18,21 @@ class Sidebar(QtWidgets.QToolBar):
         self.configure_action = self.addAction(
             QtGui.QIcon().fromTheme("document-properties"), "Configuration"
         )
+        buttons = []
         for action in (self.monitor_action, self.configure_action):
             action.setCheckable(True)
             self.action_group.addAction(action)
+            button = self.widgetForAction(action)
+            if isinstance(button, QtWidgets.QToolButton):
+                buttons.append(button)
+        if buttons:
+            button_width = max(button.sizeHint().width() for button in buttons)
+            for button in buttons:
+                button.setMinimumWidth(button_width)
+                button.setSizePolicy(
+                    QtWidgets.QSizePolicy.Policy.Expanding,
+                    QtWidgets.QSizePolicy.Policy.Preferred,
+                )
         self.monitor_action.setChecked(True)
 
 
