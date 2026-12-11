@@ -23,12 +23,45 @@ scans and bot-like "check-in" traffic. It has two parts:
 
 ## 1. Desktop app (Qt)
 
-<!-- TODO (Qt app owner): fill in this section. Keep it short and in this order:
-     1. Requirements (Python version, uv or pip, Npcap)
-     2. Install commands, run from the repository root
-     3. Run command
-     4. Optional: how to build the .exe
-     5. One or two lines on what the user sees (Monitor page, Configure page) -->
+Code for the Qt user interface is in the `qt` directory.
+
+### 1.1 Requirements
+
+- Windows 11
+- uv ([Installation Options](https://docs.astral.sh/uv/getting-started/installation/))
+- [Npcap](https://npcap.com) *(required for running application, not for development)*.
+  The application will prompt you to install Npcap if it is not found.
+
+### 1.2 Set up
+
+```powershell
+git clone <this repository>
+cd cs5584-team8\qt
+uv sync
+```
+
+### 1.3 Run the application
+
+While still in the `cs5584-team8\qt` directory, run:
+
+```powershell
+  uv run HomeNetMonitor.py
+```
+
+The application window will open to the "Monitor" page.
+You can access the "Configuration" page using the button on the left.
+
+### 1.4 Build the executable
+
+
+While still in the `cs5584-team8\qt` directory, run:
+
+```powershell
+uv run pyside6-deploy -c .\pysidedeploy.spec
+```
+
+The application files will be available at `cs5584-team8\build\HomeNetMonitor.dist\`, 
+and can be started by running `HomeNetMonitor.exe`.
 
 ## 2. Monitoring engine
 
