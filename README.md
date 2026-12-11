@@ -1,3 +1,7 @@
+<a href="https://apps.microsoft.com/detail/9P8W4QHX04FQ?referrer=appbadge&mode=full" target="_blank"  rel="noopener noreferrer">
+	<img src="https://get.microsoft.com/images/en-us%20dark.svg" width="200"/>
+</a>
+
 # Simple Network Protection for Home PCs (CS/ECE 5584, Team 8)
 
 A Windows app that watches a home PC's network traffic and warns the user about port
@@ -161,6 +165,8 @@ Each step: the report result, the command, and what it should print.
 9. **Load and adapter loss on a real PC (recorded summaries included):** open
    `..\samples\normal_use\<id>\normal_use_summary.json`. 93 minutes, CPU 1.1% on
    average, under 300 MB; adapter outages of 50 s and 75 s with the status still "ok".
+   These are the summaries of our two test runs. To measure normal traffic on your own
+   PC and summarize it the same way, see 2.5.4.
 
 Each script writes its results next to its input. The raw normal-use runs hold real IP
 addresses, so only their anonymized summaries are included.
@@ -366,6 +372,42 @@ foreach ($run in Get-ChildItem samples\testbed_runs -Directory) {
 
 **Check:** run 2.3 step 5 with `--eve-root C:\suri\out`. Detection counts and rules
 match; a scan's first-alert time can differ by about a second between runs.
+
+#### 2.5.4 Normal use on your own PC
+
+**What it does:** runs the engine while you use the PC as usual, then computes its load,
+capture health and false alarms. Only alerts and CPU/memory samples are saved, never
+packets or flows. No VM is needed.
+
+**Values that differ per PC:** `--iface` is your Internet adapter
+(`python -m home_net_monitor --list-ifaces`), for example `Wi-Fi`.
+
+**Record** from `monitoring` (`cd ..` if you are in `src`). Ctrl+C ends the run early and
+still saves it.
+
+```powershell
+python testbed\host\run_experiment.py --iface "Wi-Fi" normal --minutes 120 --activity "web, video"
+```
+
+The run is saved in `testbed\runs\<date-time>_normal\`. For the adapter-loss test, run it
+for about 10 minutes and, while it runs, turn Wi-Fi off and on, then disable and re-enable
+the adapter.
+
+**Summarize** from `src`:
+
+```powershell
+python -m work.normal_use_summary ..\testbed\runs\<date-time>_normal
+```
+
+It prints the summary and saves `normal_use_summary.json` and `alerts_anonymized.jsonl`
+(addresses replaced) in the run folder.
+
+**Check:** the summary gives the duration, packets per second, CPU (mean / 95th
+percentile / max), memory, packets dropped by the engine queue, alerts per detector, and
+`zero_packet_gaps` (periods with no packets while the status stayed "ok"). The numbers
+depend on your PC and traffic, so they will differ from ours. Our two raw runs hold real
+IP addresses and are not included; this command on them gives the same numbers as the
+summaries in `samples\normal_use` (we only rewrote their `activity` description).
 
 ### 2.6 Configuration
 
