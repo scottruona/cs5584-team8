@@ -25,7 +25,7 @@ def get_network_visibility():
 
 def get_firewall_status():
     res = subprocess.run([pshell_path, 'Get-NetFirewallProfile | Where-Object Enabled -eq "True" | measure | select -expand Count'], capture_output=True, text=True)
-    if res.stdout != "3":
+    if res.stdout.strip() != "3":
         report["firewall_status"] = {
             "result": "Missing firewall protections",
             "status": "Fail",
